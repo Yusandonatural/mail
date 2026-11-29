@@ -507,6 +507,43 @@ details.subtle[open] > summary { margin-bottom: 10px; }
 .thread-head + .msg.ours { padding-top: 12px; }
 .mail-frame { display: block; width: 100%; min-height: 120px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; }
 .attachments { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+/* チャット表示：古い順に上から、相手は左・こちらは右の吹き出し */
+.thread-head .meta { margin-right: auto; margin-left: 8px; }
+.view-toggle { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 999px; padding: 2px; gap: 2px; background: var(--bg); }
+.view-toggle button { border: 0; border-radius: 999px; padding: 3px 12px; font-size: 12.5px; background: none; color: var(--muted); min-height: 0; }
+.view-toggle button.on { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: var(--shadow); }
+.view-toggle[aria-busy="true"] { opacity: 0.6; }
+.chat { display: flex; flex-direction: column; gap: 2px; max-height: min(72vh, 960px); overflow-y: auto; overscroll-behavior: contain; margin: 0 -8px; padding: 4px 8px 8px; scroll-padding-bottom: 8px; }
+.chat:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+.chat-day { align-self: center; margin: 14px auto 8px; padding: 2px 12px; border-radius: 999px; background: var(--info-soft); color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; width: fit-content; }
+.bubble-row { display: flex; align-items: flex-end; gap: 8px; margin: 6px 0; }
+.bubble-row .avatar { width: 30px; height: 30px; font-size: 13px; flex: none; margin-bottom: 22px; }
+.bubble-row.ours { justify-content: flex-end; }
+.bubble-col { display: flex; flex-direction: column; align-items: flex-start; max-width: min(78%, 640px); min-width: 0; }
+.bubble-row.ours .bubble-col { align-items: flex-end; }
+.bubble-name { font-size: 12px; color: var(--muted); margin: 0 0 3px 4px; overflow-wrap: anywhere; }
+.bubble { background: var(--info-soft); color: var(--ink); border-radius: 18px 18px 18px 6px; padding: 9px 14px; font-size: 14.5px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
+.bubble-row.ours .bubble { background: var(--accent); color: var(--accent-ink); border-radius: 18px 18px 6px 18px; }
+.bubble-row.ours .bubble a { color: inherit; text-decoration: underline; }
+.bubble-row.current:not(.ours) .bubble { box-shadow: 0 0 0 2px var(--accent-soft); }
+.bubble-more > summary { cursor: pointer; color: var(--accent); font-size: 13px; margin-top: 4px; list-style: none; }
+.bubble-row.ours .bubble-more > summary { color: inherit; text-decoration: underline; }
+.bubble-more > summary::-webkit-details-marker { display: none; }
+.bubble-more[open] > summary { display: none; }
+.bubble-files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.bubble-row.ours .bubble-files { justify-content: flex-end; }
+.file-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 260px; padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--panel); font-size: 12.5px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-chip:hover { border-color: var(--accent); color: var(--accent); }
+.bubble-translate { margin-top: 6px; max-width: 100%; }
+.bubble-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 3px 6px 0; font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.bubble-row.ours .bubble-meta { justify-content: flex-end; }
+.bubble-full > summary { cursor: pointer; list-style: none; color: var(--faint); }
+.bubble-full > summary:hover { color: var(--accent); }
+.bubble-full > summary::-webkit-details-marker { display: none; }
+.bubble-full[open] { flex-basis: 100%; }
+.bubble-full-body { margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); font-size: 13px; text-align: left; }
+.bubble-full-body .meta { margin-bottom: 6px; overflow-wrap: anywhere; }
+
 .thread-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
 .meta { color: var(--muted); font-size: 12.5px; }
 .stack { display: flex; flex-direction: column; gap: 10px; }
@@ -661,6 +698,9 @@ a.day-title:hover { color: var(--accent); }
   .col-side > * { order: 4; }
   .col-side > .p-reply { order: 2; }
   .p-thread { order: 3; }
+  /* チャット表示では、一番新しい吹き出し（下端）のすぐ下に返信の下書きを置く */
+  .chat-view .p-thread { order: 2; }
+  .chat-view .col-side > .p-reply { order: 3; }
 }
 @media (max-width: 760px) {
   .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
@@ -724,6 +764,10 @@ a.day-title:hover { color: var(--accent); }
   .msg-addr { order: 3; flex-basis: 100%; }
   .msg-to { word-break: break-all; }
   .msg-head .avatar { width: 28px; height: 28px; }
+  .chat { max-height: 64vh; }
+  .bubble-col { max-width: 86%; }
+  .bubble-row .avatar { display: none; }
+  .bubble-name { margin-left: 2px; }
   .panel { padding: 16px; }
   /* 表は1行ずつ縦に積む（設定の利用者・アドレス） */
   table.rtable, table.rtable tbody, table.rtable tr, table.rtable td { display: block; width: auto; }

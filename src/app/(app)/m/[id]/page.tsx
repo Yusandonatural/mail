@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cookies } from "next/headers";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { contacts, drafts, messages, rules } from "@/lib/db/schema";
@@ -25,6 +26,8 @@ import { adoptGmailDrafts, draftText } from "@/lib/drafts";
 import type { CalendarApi, CalendarEvent, CalendarInfo } from "@/lib/google/calendar-api";
 import type { MailApi } from "@/lib/google/mail-api";
 import { HtmlFrame } from "@/components/html-frame";
+import { ChatThread } from "@/components/chat-thread";
+import { ViewToggle, type ThreadView } from "@/components/chat-view";
 import { DraftCreate, DraftEditor, type DraftView } from "@/components/draft-editor";
 import { SubmitButton } from "@/components/submit-button";
 import { Avatar, formatAmount } from "@/components/message-row";
@@ -185,6 +188,8 @@ export default async function MessagePage({
     ).length > 0;
   const category = row.category && isCategory(row.category) ? CATEGORY_LABELS[row.category] : null;
   const clientId = process.env.GOOGLE_CLIENT_ID ?? "";
+  // やり取りの表示（既定はチャット。「メール」を選ぶと従来の新しい順の表示）
+  const view: ThreadView = (await cookies()).get("threadView")?.value === "mail" ? "mail" : "chat";
 
   return (
     <>
@@ -256,7 +261,7 @@ export default async function MessagePage({
         </div>
       ) : null}
 
-      <div className="detail">
+      <div className={view === "chat" ? "detail chat-view" : "detail"}>
         <div className="col-main">
           <div className="panel p-summary">
             <h1>{row.subject || "(件名なし)"}</h1>
@@ -331,9 +336,22 @@ export default async function MessagePage({
             {thread.length ? (
               <h2 className="thread-head">
                 やり取り
-                <span className="meta">{thread.length > 1 ? `全${thread.length}通・新しい順` : "1通"}</span>
+                <span className="meta">
+                  {thread.length > 1 ? `全${thread.length}通・${view === "chat" ? "古い順" : "新しい順"}` : "1通"}
+                </span>
+                <ViewToggle view={view} />
               </h2>
             ) : null}
+            {view === "chat" ? (
+              <ChatThread
+                thread={thread}
+                userEmail={user.email}
+                rowId={row.id}
+                currentId={row.gmailMessageId}
+                showImages={images === "1"}
+              />
+            ) : (
+              <>
             {[...thread].reverse().map((m, i) => {
               const ours = m.labelIds.includes("SENT") || m.from?.email === user.email;
               // 一番新しいメールと、このメール自身は開いておく
@@ -378,6 +396,8 @@ export default async function MessagePage({
                 </details>
               );
             })}
+              </>
+            )}
             <p className="meta thread-foot">
               {thread.some((m) => m.html) && images !== "1" ? (
                 <span>
