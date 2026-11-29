@@ -6,7 +6,7 @@ import { canSeeFolder } from "@/lib/access";
 import { folderName, isFolder } from "@/lib/domain";
 import { FILTER_LABELS, filterCounts, listMessages, unreadNewsletterCount, type ListedMessage, type ListFilter } from "@/lib/queries";
 import { dayGroupLabel } from "@/lib/time";
-import { MessageRowView } from "@/components/message-row";
+import { MessageRowView, TalkRowView } from "@/components/message-row";
 import { BulkBar } from "@/components/bulk-bar";
 import { bulkRemoveAction } from "@/app/actions/mail";
 
@@ -45,6 +45,7 @@ export default async function InboxPage({
   const hasMore = fetched.length > PAGE;
   const rows = fetched.slice(0, PAGE);
   const keiri = folder === "keiri";
+  const talk = filter === "reply";
   const now = new Date();
   const qs = (over: Record<string, string | number | null>) => {
     const p = new URLSearchParams();
@@ -86,7 +87,14 @@ export default async function InboxPage({
       <form action={bulkRemoveAction} className="bulk">
         <input type="hidden" name="back" value={back} />
         {rows.length ? <BulkBar /> : null}
-        {rows.length ? (
+        {rows.length && talk ? (
+          // 要返信は LINE のトーク一覧のように、日付の見出しなしで新しい順に並べる
+          <div className="list talk-list">
+            {rows.map((m) => (
+              <TalkRowView key={m.id} m={m} back={back} now={now} />
+            ))}
+          </div>
+        ) : rows.length ? (
           groupByDay(rows, now).map((g) => (
             <section key={g.label} className="day-group" aria-label={g.label}>
               <h2 className="day-label">

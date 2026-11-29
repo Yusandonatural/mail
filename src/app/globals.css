@@ -507,6 +507,22 @@ details.subtle[open] > summary { margin-bottom: 10px; }
 .thread-head + .msg.ours { padding-top: 12px; }
 .mail-frame { display: block; width: 100%; min-height: 120px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; }
 .attachments { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+/* 要返信のトーク一覧（LINE のトーク一覧のような行） */
+.talk-line .pick { align-items: center; padding-top: 0; }
+.talk-line .avatar, .talk-line .pick input, .talk-line .pick::after { width: 48px; height: 48px; }
+.talk-line .pick input, .talk-line .pick::after { top: 50%; transform: translateY(-50%); }
+.talk-line .avatar { font-size: 19px; }
+.talk-line.is-unread .pick::before { top: 50%; transform: translateY(-50%); }
+.row.talk { padding-top: 12px; padding-bottom: 12px; display: flex; flex-direction: column; gap: 3px; justify-content: center; }
+.row.talk .who { font-weight: 650; font-size: 15px; }
+.talk-bottom { display: flex; align-items: center; gap: 10px; }
+.talk-preview { flex: 1; min-width: 0; color: var(--muted); font-size: 13px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.row.talk.unread .talk-preview { color: var(--ink); }
+.talk-tag { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 600; line-height: 1.6; vertical-align: 1px; }
+.talk-tag.high { background: var(--vermilion); color: var(--on-strong); }
+.talk-tag.draft { background: var(--ok-soft); color: var(--ok); }
+.talk-badge { flex: none; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--ok); color: var(--on-strong); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+
 /* チャット表示：古い順に上から、相手は左・こちらは右の吹き出し */
 .thread-head .meta { margin-right: auto; margin-left: 8px; }
 .view-toggle { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 999px; padding: 2px; gap: 2px; background: var(--bg); }

@@ -98,3 +98,41 @@ export function MessageRowView({
     </div>
   );
 }
+
+/**
+ * 要返信の一覧を LINE のトーク一覧のように出す行。大きめのアイコン・名前・時刻、
+ * その下に最新のメールの要約（2行まで）と、まだ返していない件数の丸いバッジ。
+ * 開くとチャット表示のやり取りと返信の下書き。
+ */
+export function TalkRowView({ m, back, now }: { m: ListedMessage; back: string; now?: Date }) {
+  const draft = m.threadDraft || m.status === "draft_ready";
+  const urgent = m.threadUrgent || m.urgency === "high";
+  const unread = m.threadUnread || m.unread;
+  const sender = m.fromName || m.fromEmail;
+  // 要返信の絞り込みでは、threadCount はスレッドの中のまだ返していないメールの数
+  const pending = Math.max(1, m.threadCount);
+  return (
+    <div className={["row-line", "talk-line", unread ? "is-unread" : ""].filter(Boolean).join(" ")}>
+      <label className="pick" title="選択（x）">
+        <Avatar name={sender} email={m.fromEmail} />
+        <input type="checkbox" name="sel" value={m.id} aria-label={`${sender}「${m.subject}」を選択`} />
+      </label>
+      <Link href={`/m/${m.id}?back=${encodeURIComponent(back)}`} className={["row", "talk", unread ? "unread" : ""].filter(Boolean).join(" ")}>
+        <div className="row-top">
+          <span className="who">{sender}</span>
+          <span className="when">{formatListTime(m.receivedAt, now)}</span>
+        </div>
+        <div className="talk-bottom">
+          <div className="talk-preview">
+            {urgent ? <span className="talk-tag high">至急</span> : null}
+            {draft ? <span className="talk-tag draft">下書きあり</span> : null}
+            {m.summary || m.subject || "(件名なし)"}
+          </div>
+          <span className="talk-badge" aria-label={`未返信 ${pending}件`}>
+            {pending}
+          </span>
+        </div>
+      </Link>
+    </div>
+  );
+}
