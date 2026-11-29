@@ -4,26 +4,13 @@ import { getDb } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { canSeeFolder } from "@/lib/access";
 import { folderName, isFolder } from "@/lib/domain";
-import { FILTER_LABELS, filterCounts, listMessages, unreadNewsletterCount, type ListedMessage, type ListFilter } from "@/lib/queries";
-import { dayGroupLabel } from "@/lib/time";
-import { MessageRowView, TalkRowView } from "@/components/message-row";
+import { FILTER_LABELS, filterCounts, listMessages, unreadNewsletterCount, type ListFilter } from "@/lib/queries";
+import { TalkRowView } from "@/components/message-row";
 import { BulkBar } from "@/components/bulk-bar";
 import { bulkRemoveAction } from "@/app/actions/mail";
 
 const FILTERS = Object.keys(FILTER_LABELS) as ListFilter[];
 const PAGE = 50;
-
-/** 新しい順の一覧を「今日・昨日・この1週間・○月」の見出しごとに分ける */
-function groupByDay(rows: ListedMessage[], now: Date): Array<{ label: string; rows: ListedMessage[] }> {
-  const groups: Array<{ label: string; rows: ListedMessage[] }> = [];
-  for (const m of rows) {
-    const label = dayGroupLabel(m.receivedAt, now);
-    const last = groups[groups.length - 1];
-    if (last && last.label === label) last.rows.push(m);
-    else groups.push({ label, rows: [m] });
-  }
-  return groups;
-}
 
 export default async function InboxPage({
   searchParams,
@@ -45,7 +32,6 @@ export default async function InboxPage({
   const hasMore = fetched.length > PAGE;
   const rows = fetched.slice(0, PAGE);
   const keiri = folder === "keiri";
-  const talk = filter === "reply";
   const now = new Date();
   const qs = (over: Record<string, string | number | null>) => {
     const p = new URLSearchParams();
@@ -87,27 +73,13 @@ export default async function InboxPage({
       <form action={bulkRemoveAction} className="bulk">
         <input type="hidden" name="back" value={back} />
         {rows.length ? <BulkBar /> : null}
-        {rows.length && talk ? (
-          // 要返信は LINE のトーク一覧のように、日付の見出しなしで新しい順に並べる
+        {rows.length ? (
+          // LINE のトーク一覧のように、相手ごとのやり取りを1行にして新しい順に並べる
           <div className="list talk-list">
             {rows.map((m) => (
-              <TalkRowView key={m.id} m={m} back={back} now={now} />
+              <TalkRowView key={m.id} m={m} keiri={keiri} showFolder={!folder} back={back} now={now} />
             ))}
           </div>
-        ) : rows.length ? (
-          groupByDay(rows, now).map((g) => (
-            <section key={g.label} className="day-group" aria-label={g.label}>
-              <h2 className="day-label">
-                {g.label}
-                <span className="day-count">{g.rows.length}</span>
-              </h2>
-              <div className="list">
-                {g.rows.map((m) => (
-                  <MessageRowView key={m.id} m={m} keiri={keiri} showFolder={!folder} back={back} now={now} />
-                ))}
-              </div>
-            </section>
-          ))
         ) : (
           <div className="list">
             <div className="empty">{filter === "all" ? "メールはありません" : `「${FILTER_LABELS[filter]}」のメールはありません`}</div>

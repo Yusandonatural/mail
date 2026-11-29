@@ -71,6 +71,8 @@ export interface ListedMessage extends MessageRow {
   threadUnread: boolean;
   /** スレッドの中に、まだ返信していない「要返信」のメールがあるか（行に出す最新のメールに限らない） */
   threadOpen: boolean;
+  /** スレッドの中の、まだ返信していない「要返信」のメールの数（トーク一覧のバッジ） */
+  threadOpenCount: number;
   /** そのうち至急のものがあるか */
   threadUrgent: boolean;
   /** スレッドの中に下書きのあるメールがあるか */
@@ -143,6 +145,7 @@ export async function listMessages(
       n: sql<number>`count(*)`.as("n"),
       anyUnread: sql<boolean>`bool_or(${t.unread})`.as("any_unread"),
       anyOpen: sql<boolean>`bool_or(${openSql(t)})`.as("any_open"),
+      openCount: sql<number>`count(*) filter (where ${openSql(t)})`.as("open_count"),
       anyUrgent: sql<boolean>`bool_or(${openSql(t)} and ${t.urgency} = 'high')`.as("any_urgent"),
       anyDraft: sql<boolean>`bool_or(${t.status} = 'draft_ready')`.as("any_draft"),
     })
@@ -157,6 +160,7 @@ export async function listMessages(
       n: thread.n,
       anyUnread: thread.anyUnread,
       anyOpen: thread.anyOpen,
+      openCount: thread.openCount,
       anyUrgent: thread.anyUrgent,
       anyDraft: thread.anyDraft,
     })
@@ -171,6 +175,7 @@ export async function listMessages(
     threadCount: Number(r.n),
     threadUnread: Boolean(r.anyUnread),
     threadOpen: Boolean(r.anyOpen),
+    threadOpenCount: Number(r.openCount),
     threadUrgent: Boolean(r.anyUrgent),
     threadDraft: Boolean(r.anyDraft),
   }));
