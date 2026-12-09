@@ -10,7 +10,7 @@ import { buildMime, replySubject } from "./mail/mime";
 import { parseMessage, stripQuoted, type Address, type ParsedMessage } from "./mail/parse";
 import { bodyHash } from "./crypto";
 import { getSetting } from "./settings";
-import type { ReplyLinks } from "./db/seed";
+import type { ReplyLinks, Signatures } from "./db/seed";
 import { freeWindows, proposeSlots } from "./slots";
 import { addDays, formatJst, fromJst, jstParts, startOfJstDay } from "./time";
 import { isMostlyJapanese } from "./translate";
@@ -158,6 +158,43 @@ export function replyAddress(target: Pick<ParsedMessage, "from" | "replyTo" | "t
   return { name: target.from?.name ?? null, email: email.toLowerCase() };
 }
 
+/** 会社の用途別アドレス（小文字） */
+export async function businessAddressSet(db: Db): Promise<Set<string>> {
+  return new Set((await db.query.addressMap.findMany()).map((a) => a.address.toLowerCase()));
+}
+
+/**
+ * スレッドの中で返信する相手のメールを選ぶ。指定されたメールが自分たちの送ったものなら、
+ * 自分宛ての返信にならないよう最後の相手からのメールにする。
+ */
+export function pickReplyTarget(
+  parsed: ParsedMessage[],
+  user: Pick<User, "email">,
+  businessAddresses: Set<string>,
+  replyToMessageId: string | null,
+): { isOurs: (m: ParsedMessage) => boolean; target: ParsedMessage | null } {
+  // 自分が送ったもの、または会社の用途別アドレスから（別の担当者が）送ったもの。
+  // ただし Google グループが From を書き換えたメール（From: 「〇〇 via 茶ツアー」<tour@…>、Reply-To: お客様）は相手のメール
+  const isOurs = (m: ParsedMessage) => {
+    if (m.labelIds.includes("SENT")) return true;
+    if (!m.from) return false;
+    const self = user.email.toLowerCase();
+    if (m.from.email === self) return true;
+    if (!businessAddresses.has(m.from.email)) return false;
+    const rt = m.replyTo?.email.toLowerCase();
+    return !rt || rt === self || businessAddresses.has(rt);
+  };
+  const requested = parsed.find((m) => m.id === replyToMessageId);
+  const target = (requested && !isOurs(requested) ? requested : null) ?? [...parsed].reverse().find((m) => !isOurs(m)) ?? null;
+  return { isOurs, target: target?.from ? target : null };
+}
+
+/** 送信元アドレスごとの上書きを考えた署名 */
+export function signatureFor(signatures: Signatures, from: Address | null, language: string): string {
+  const set = (from && signatures.byAddress[from.email]) || {};
+  return language === "ja" ? (set.ja ?? signatures.ja) : (set.en ?? signatures.en);
+}
+
 export async function generateDraft(
   deps: DraftDeps,
   user: User,
@@ -173,23 +210,8 @@ export async function generateDraft(
     .map(parseMessage)
     .filter((m) => !m.labelIds.includes("DRAFT") && !hidden.has(m.id));
   if (!parsed.length) throw new PermanentJobError("スレッドが見つかりません");
-  const businessAddresses = new Set(
-    (await db.query.addressMap.findMany()).map((a) => a.address.toLowerCase()),
-  );
-  // 自分が送ったもの、または会社の用途別アドレスから（別の担当者が）送ったもの。
-  // ただし Google グループが From を書き換えたメール（From: 「〇〇 via 茶ツアー」<tour@…>、Reply-To: お客様）は相手のメール
-  const isOurs = (m: ParsedMessage) => {
-    if (m.labelIds.includes("SENT")) return true;
-    if (!m.from) return false;
-    const self = user.email.toLowerCase();
-    if (m.from.email === self) return true;
-    if (!businessAddresses.has(m.from.email)) return false;
-    const rt = m.replyTo?.email.toLowerCase();
-    return !rt || rt === self || businessAddresses.has(rt);
-  };
-  // 指定されたメールが自分たちの送ったものなら、自分宛ての返信にならないよう最後の相手からのメールにする
-  const requested = parsed.find((m) => m.id === replyToMessageId);
-  const target = (requested && !isOurs(requested) ? requested : null) ?? [...parsed].reverse().find((m) => !isOurs(m)) ?? null;
+  const businessAddresses = await businessAddressSet(db);
+  const { isOurs, target } = pickReplyTarget(parsed, user, businessAddresses, replyToMessageId);
   if (!target || !target.from) return { kind: "skipped", reason: "返信する相手のメールがありません" };
 
   // Claude のスキルなどで Gmail に下書きが既にあれば、自動では作らずそれを取り込む
@@ -250,8 +272,7 @@ export async function generateDraft(
 
   const sendAs = await mail.sendAsAddresses().catch(() => [] as Address[]);
   const from = chooseFrom(target, sendAs, businessAddresses);
-  const sigSet = (from && signatures.byAddress[from.email]) || {};
-  const signature = language === "ja" ? (sigSet.ja ?? signatures.ja) : (sigSet.en ?? signatures.en);
+  const signature = signatureFor(signatures, from, language);
 
   // 直近10通。返信先がそれより前なら先頭に足す
   const recent = parsed.slice(-10);

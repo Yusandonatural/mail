@@ -10,6 +10,8 @@ import {
   DEFAULT_FREEE,
   DEFAULT_NOTIFY,
   DEFAULT_REPLY_LINKS,
+  DEFAULT_REPLY_TEMPLATE,
+  type ReplyTemplate,
   type ReplyLinks,
   type FreeeSetting,
   type NotifySetting,
@@ -36,6 +38,7 @@ interface SettingTypes {
   notify: NotifySetting;
   claudeHealth: ClaudeHealth;
   replyLinks: ReplyLinks;
+  replyTemplate: ReplyTemplate;
 }
 
 const DEFAULTS: SettingTypes = {
@@ -48,6 +51,7 @@ const DEFAULTS: SettingTypes = {
   notify: DEFAULT_NOTIFY,
   claudeHealth: { lastError: null, lastErrorAt: null, lastOkAt: null },
   replyLinks: DEFAULT_REPLY_LINKS,
+  replyTemplate: DEFAULT_REPLY_TEMPLATE,
 };
 
 export type SettingKey = keyof SettingTypes;

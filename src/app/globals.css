@@ -566,6 +566,21 @@ details.subtle[open] > summary { margin-bottom: 10px; }
 .bubble-full-body { margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); font-size: 13px; text-align: left; }
 .bubble-full-body .meta { margin-bottom: 6px; overflow-wrap: anywhere; }
 
+/* チャット画面の返信欄（本文だけ書けば、宛名・あいさつ・結び・署名を付けて送る） */
+.chat-composer { margin-top: 10px; padding: 10px; border: 1px solid var(--line-strong); border-radius: 16px; background: var(--panel); display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow); }
+.chat-composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.composer-opts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.composer-name { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; color: var(--muted); }
+.composer-name input { width: 12em; padding: 4px 8px; font-size: 13px; }
+.composer-text { width: 100%; resize: none; border: 0; padding: 4px 2px; font-size: 15px; line-height: 1.7; min-height: 72px; max-height: 320px; background: transparent; box-shadow: none; }
+.composer-text:focus { box-shadow: none; }
+.composer-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; }
+.composer-row .send-actions { margin-left: auto; }
+.composer-preview { margin-right: auto; font-size: 12.5px; flex-basis: auto; }
+.composer-preview > summary { cursor: pointer; color: var(--muted); }
+.composer-preview[open] { flex-basis: 100%; }
+.composer-full { white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; font-size: 13.5px; line-height: 1.75; margin: 6px 0; padding: 10px 12px; background: var(--bg); border-radius: var(--radius-sm); max-height: 320px; overflow: auto; }
+
 .thread-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
 .meta { color: var(--muted); font-size: 12.5px; }
 .stack { display: flex; flex-direction: column; gap: 10px; }
@@ -790,6 +805,8 @@ a.day-title:hover { color: var(--accent); }
   .bubble-col { max-width: 86%; }
   .bubble-row .avatar { display: none; }
   .bubble-name { margin-left: 2px; }
+  .composer-name input { width: 9em; }
+  .composer-row button.send { min-height: 44px; min-width: 96px; justify-content: center; }
   .panel { padding: 16px; }
   /* 表は1行ずつ縦に積む（設定の利用者・アドレス） */
   table.rtable, table.rtable tbody, table.rtable tr, table.rtable td { display: block; width: auto; }

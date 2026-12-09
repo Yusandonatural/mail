@@ -22,12 +22,22 @@ import { parseMessage, type ParsedMessage } from "@/lib/mail/parse";
 import { hiddenInThread, safeBack, threadCandidates, threadDrafts } from "@/lib/queries";
 import { defaultEdits, eventsForDays, gmailThreadLink } from "@/lib/calendar-service";
 import { formatJst, jstDateString, jstIso, parseDateish } from "@/lib/time";
-import { adoptGmailDrafts, draftText } from "@/lib/drafts";
+import {
+  adoptGmailDrafts,
+  businessAddressSet,
+  chooseFrom,
+  draftText,
+  pickReplyTarget,
+  replyAddress,
+  signatureFor,
+} from "@/lib/drafts";
 import type { CalendarApi, CalendarEvent, CalendarInfo } from "@/lib/google/calendar-api";
 import type { MailApi } from "@/lib/google/mail-api";
 import { HtmlFrame } from "@/components/html-frame";
 import { ChatThread } from "@/components/chat-thread";
 import { ViewToggle, type ThreadView } from "@/components/chat-view";
+import { ChatComposer, type ComposerTexts } from "@/components/chat-composer";
+import { chatReplyLang, greetingName } from "@/lib/chat-reply";
 import { DraftCreate, DraftEditor, type DraftView } from "@/components/draft-editor";
 import { SubmitButton } from "@/components/submit-button";
 import { Avatar, formatAmount } from "@/components/message-row";
@@ -191,6 +201,27 @@ export default async function MessagePage({
   // やり取りの表示（既定はチャット。「メール」を選ぶと従来の新しい順の表示）
   const view: ThreadView = (await cookies()).get("threadView")?.value === "mail" ? "mail" : "chat";
 
+  // チャット画面の返信欄：返信先の宛名と、本文の前後に付けるヘッダー・フッター・署名（プレビュー用）
+  let composer: { defaultName: string; texts: ComposerTexts } | null = null;
+  if (view === "chat" && mail && !loadError) {
+    const businessAddresses = await businessAddressSet(db);
+    const { target: replyTarget } = pickReplyTarget(thread, user, businessAddresses, row.gmailMessageId);
+    if (replyTarget) {
+      const to = replyAddress(replyTarget);
+      const [sendAs, signatures, template, toContact] = await Promise.all([
+        mail.sendAsAddresses().catch(() => []),
+        getSetting(db, "signatures"),
+        getSetting(db, "replyTemplate"),
+        db.select().from(contacts).where(eq(contacts.email, to.email)).limit(1),
+      ]);
+      const from = chooseFrom(replyTarget, sendAs, businessAddresses);
+      composer = {
+        defaultName: greetingName(toContact[0]?.name || to.name || replyTarget.from?.name),
+        texts: { template, signatures: { ja: signatureFor(signatures, from, "ja"), en: signatureFor(signatures, from, "en") } },
+      };
+    }
+  }
+
   return (
     <>
       {threadUnread ? <MarkRead rowId={row.id} /> : null}
@@ -350,7 +381,18 @@ export default async function MessagePage({
                 currentId={row.gmailMessageId}
                 showImages={images === "1"}
               />
-            ) : (
+            ) : null}
+            {view === "chat" && composer ? (
+              <ChatComposer
+                rowId={row.id}
+                clientId={clientId}
+                userEmail={user.email}
+                defaultName={composer.defaultName}
+                defaultLang={chatReplyLang(row.language)}
+                texts={composer.texts}
+              />
+            ) : null}
+            {view === "chat" ? null : (
               <>
             {[...thread].reverse().map((m, i) => {
               const ours = m.labelIds.includes("SENT") || m.from?.email === user.email;

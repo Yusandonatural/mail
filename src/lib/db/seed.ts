@@ -30,6 +30,25 @@ export interface Signatures {
   byAddress: Record<string, { ja?: string; en?: string }>;
 }
 
+/**
+ * チャット画面から返信するときに、本文の前後に自動で付ける文。{name} は宛名に置き換える。
+ * 署名（設定の「署名」）はフッターの後ろに付く。
+ */
+export interface ReplyTemplate {
+  jaHeader: string;
+  jaFooter: string;
+  /** 日本語以外のメール（英語など）に使う */
+  enHeader: string;
+  enFooter: string;
+}
+
+export const DEFAULT_REPLY_TEMPLATE: ReplyTemplate = {
+  jaHeader: "{name}様\n\nいつもお世話になっております。\n悠三堂の礒﨑です。",
+  jaFooter: "どうぞよろしくお願いいたします。",
+  enHeader: "Dear {name},\n\nThank you for your email.",
+  enFooter: "Best regards,",
+};
+
 export interface BusinessHours {
   /** 0=日 … 6=土 */
   days: number[];

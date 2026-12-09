@@ -21,6 +21,7 @@ import { bodyHash } from "@/lib/crypto";
 import { requireUser } from "@/lib/session";
 import { overwritableRules, safeBack, threadRowsOf } from "@/lib/queries";
 import { errorResult, ownMessage, type ActionResult } from "./common";
+import { prepareChatReply, type ChatReplyInput } from "@/lib/chat-send";
 
 /**
  * 担当者が新しいルールを書いてよいパターンか。同じ種類・同じパターンのルール（overwritableRules）だけでなく、
@@ -212,6 +213,30 @@ export async function prepareSendAction(
     const { user, d } = await ownDraft(draftRowId);
     await saveDraftText(mailFor(user), d.gmailDraftId, d.gmailThreadId, text);
     return { ok: true, data: { gmailDraftId: d.gmailDraftId, email: user.email } };
+  } catch (err) {
+    return errorResult(err);
+  }
+}
+
+/**
+ * チャット画面の返信：本文にヘッダー・フッター・署名を付けて Gmail に下書きを作る（送信はブラウザが行う）。
+ * 送信できたら markSentAction(draftRowId) で記録する。
+ */
+export async function prepareChatReplyAction(
+  rowId: number,
+  input: ChatReplyInput,
+): Promise<ActionResult<{ gmailDraftId: string; email: string; draftRowId: number }>> {
+  try {
+    const { user, row } = await ownMessage(rowId);
+    const db = await getDb();
+    const r = await prepareChatReply({ db, mail: mailFor(user) }, user, row, {
+      body: String(input?.body ?? ""),
+      name: String(input?.name ?? ""),
+      lang: input?.lang === "ja" ? "ja" : "en",
+      draftRowId: typeof input?.draftRowId === "number" ? input.draftRowId : null,
+    });
+    if (!r.ok) return r;
+    return { ok: true, data: { gmailDraftId: r.gmailDraftId, email: user.email, draftRowId: r.draftRowId } };
   } catch (err) {
     return errorResult(err);
   }

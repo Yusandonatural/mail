@@ -29,6 +29,7 @@ import {
   savePlaybookAction,
   saveRuleAction,
   saveSignaturesAction,
+  saveReplyTemplateAction,
   saveUserAction,
   saveNotifyAction,
   reclassifyAction,
@@ -50,6 +51,7 @@ const JUMPS: Array<[string, string]> = [
   ["rules", "送信者ルール"],
   ["auto-draft", "自動下書き"],
   ["signatures", "署名"],
+  ["reply-template", "返信の定型文"],
   ["calendar", "カレンダー"],
   ["freee", "freee"],
   ["notify", "通知"],
@@ -96,8 +98,9 @@ export default async function SettingsPage({
       rows: Array<{ n: number }>;
     }).rows[0]?.n ?? 0,
   );
-  const [signatures, hours, calendarMap, autoDraft, businessContext, freee, notify] = await Promise.all([
+  const [signatures, replyTemplate, hours, calendarMap, autoDraft, businessContext, freee, notify] = await Promise.all([
     getSetting(db, "signatures"),
+    getSetting(db, "replyTemplate"),
     getSetting(db, "businessHours"),
     getSetting(db, "calendarMap"),
     getSetting(db, "autoDraft"),
@@ -366,6 +369,35 @@ export default async function SettingsPage({
               </div>
             </div>
           </details>
+          <SubmitButton>保存</SubmitButton>
+        </form>
+      </section>
+
+      <section className="panel" aria-labelledby="reply-template">
+        <h2 id="reply-template">返信のヘッダー・フッター（チャット画面の返信）</h2>
+        <form action={saveReplyTemplateAction} className="stack">
+          <p className="meta">
+            チャット画面の返信欄では本文だけを書けば、送るときに「ヘッダー → 本文 → フッター → 署名」の順に組み立てます。
+            {"{name}"} は宛名（返信欄で直せます）に置き換わります。空にするとその部分は付けません。
+          </p>
+          <div className="grid2">
+            <div>
+              <label htmlFor="tpl-ja-header">日本語のヘッダー</label>
+              <textarea id="tpl-ja-header" name="jaHeader" rows={4} defaultValue={replyTemplate.jaHeader} />
+            </div>
+            <div>
+              <label htmlFor="tpl-en-header">英語のヘッダー（日本語以外のメール）</label>
+              <textarea id="tpl-en-header" name="enHeader" rows={4} defaultValue={replyTemplate.enHeader} />
+            </div>
+            <div>
+              <label htmlFor="tpl-ja-footer">日本語のフッター（この後に署名）</label>
+              <textarea id="tpl-ja-footer" name="jaFooter" rows={3} defaultValue={replyTemplate.jaFooter} />
+            </div>
+            <div>
+              <label htmlFor="tpl-en-footer">英語のフッター（この後に署名）</label>
+              <textarea id="tpl-en-footer" name="enFooter" rows={3} defaultValue={replyTemplate.enFooter} />
+            </div>
+          </div>
           <SubmitButton>保存</SubmitButton>
         </form>
       </section>

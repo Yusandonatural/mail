@@ -118,6 +118,25 @@ export async function saveSignaturesAction(formData: FormData): Promise<void> {
   done();
 }
 
+/** チャット画面の返信で、本文の前後に付けるヘッダー・フッター */
+export async function saveReplyTemplateAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin();
+  const db = await getDb();
+  const current = await getSetting(db, "replyTemplate");
+  const field = (k: keyof typeof current) => {
+    const v = formData.get(k);
+    return typeof v === "string" ? v.replace(/\r\n/g, "\n").slice(0, 2000) : current[k];
+  };
+  await putSetting(db, "replyTemplate", {
+    jaHeader: field("jaHeader"),
+    jaFooter: field("jaFooter"),
+    enHeader: field("enHeader"),
+    enFooter: field("enFooter"),
+  });
+  await audit(db, admin.id, "settings_changed", "replyTemplate");
+  done();
+}
+
 export async function saveCalendarMapAction(formData: FormData): Promise<void> {
   const admin = await requireAdmin();
   const db = await getDb();
