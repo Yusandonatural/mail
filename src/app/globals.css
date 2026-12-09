@@ -272,6 +272,7 @@ fieldset.plain > legend { font-size: 12px; color: var(--muted); padding: 0; marg
 .filters a.active .filter-count { background: rgb(255 255 255 / 0.25); color: inherit; }
 
 /* ---- 一覧（Spark 風：丸いアイコン・日付の見出し・スレッドで1行） ---- */
+.notice-hint { margin: -4px 4px 12px; }
 .bundle {
   display: flex;
   align-items: center;

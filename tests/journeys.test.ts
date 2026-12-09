@@ -198,7 +198,7 @@ describe("お客様のメールが届いてから返信するまで", () => {
     const draftList = await listMessages(db, owner, { folder: null, filter: "draft", page: 0 });
     expect(draftList.map((r) => r.gmailMessageId)).toEqual(["m1"]);
     expect(draftList[0]).toMatchObject({ threadDraft: true, threadOpen: true, threadUnread: true });
-    expect(await filterCounts(db, owner, null)).toEqual({ reply: 1, draft: 1, review: 0 });
+    expect(await filterCounts(db, owner, null)).toEqual({ reply: 1, draft: 1, review: 0, notices: 0 });
     expect(await totalReplyCount(db, owner)).toBe(1);
 
     // アプリから送信（送信そのものはブラウザ。送れたらサーバーに知らせる）

@@ -4,7 +4,8 @@ import { addressMap, contacts, dateCandidates, drafts, messages, rules, type Use
 import { classifyByHeaders, matchBlockRule, type SenderRule } from "./classify/stage1";
 import { mergeClassification, type MergedClassification } from "./classify/merge";
 import type { Classifier, ContentClassification } from "./classify/types";
-import { DATE_KINDS, STATUS_LABELS, isFolder, type Folder } from "./domain";
+import { DATE_KINDS, SENDER_TYPES, STATUS_LABELS, isAutomatedSender, isFolder, type Folder, type SenderType } from "./domain";
+
 import { MessageNotFoundError, type MailApi } from "./google/mail-api";
 import { LabelResolver } from "./labels";
 import { header, listIdToAddress, parseMessage, stripQuoted, type ParsedMessage } from "./mail/parse";
@@ -12,6 +13,8 @@ import { enqueue } from "./jobs";
 import { canSeeMessage } from "./access";
 import { getSetting, recordClaudeResult } from "./settings";
 import { describeClaudeError, isRetryableApiError } from "./claude/client";
+
+const isSenderType = (v: unknown): v is SenderType => typeof v === "string" && (SENDER_TYPES as readonly string[]).includes(v);
 
 export interface PipelineDeps {
   db: Db;
@@ -49,6 +52,8 @@ async function reuseClassification(db: Db, rfcMessageId: string | null): Promise
       r.category &&
       !r.needsReview &&
       r.confidence !== null &&
+      // 差出人の種類を判定する前の行は使い回さない（通知・宣伝の判定のために分類し直すとき、自分の古い行を拾わないように）
+      r.senderType !== null &&
       !["sender_rule", "domain_rule", "manual"].includes(r.source) &&
       !["archived", "skipped"].includes(r.status),
   );
@@ -76,6 +81,7 @@ async function reuseClassification(db: Db, rfcMessageId: string | null): Promise
     summary: row.summary,
     accepts_proposed_time: row.suggestConfirm,
     confidence: row.confidence ?? 0,
+    ...(isSenderType(row.senderType) ? { sender_type: row.senderType } : {}),
   };
 }
 
@@ -317,6 +323,14 @@ export async function processMessage(
   const merged: MergedClassification = bulkToPersonal
     ? { folder: "info", category: "info", secondaryFolders: stage1.secondaryFolders, source: "content", needsReview: false }
     : mergeClassification(stage1, content);
+  // 差出人の種類。分類できなかったときは、一斉配信・ニュースレターのルール・noreply などのアドレスから決める
+  const senderType: SenderType | null = content
+    ? (content.sender_type ?? "person")
+    : bulkToPersonal || ruleSaysInfo
+      ? "promotion"
+      : isAutomatedSender(from.email)
+        ? "notification"
+        : null;
   // 返信が要ると判定されても、このメールより後に自分たちが返信していれば対応済み（過去メールの取り込みで多い）
   // グループ宛てで同僚が既に返信したメールも対応済み（届くのが同僚の返信より後になった人の受信箱）
   let needsReply = content?.needs_reply ?? false;
@@ -387,6 +401,7 @@ export async function processMessage(
       rfcMessageId: msg.messageIdHeader,
       fromEmail: from.email,
       fromName: from.name,
+      senderType,
       subject: msg.subject,
       toAddresses: [...msg.to, ...msg.cc].map((a) => a.email),
       folder: merged.folder,

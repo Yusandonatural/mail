@@ -31,7 +31,7 @@ export async function folderCounts(db: Db, user: User): Promise<Map<string, Fold
   );
 }
 
-export type ListFilter = "all" | "reply" | "draft" | "review" | "dates";
+export type ListFilter = "all" | "reply" | "draft" | "review" | "dates" | "notices";
 
 export const FILTER_LABELS: Record<ListFilter, string> = {
   all: "すべて",
@@ -39,6 +39,7 @@ export const FILTER_LABELS: Record<ListFilter, string> = {
   draft: "下書き",
   review: "要確認",
   dates: "日程あり",
+  notices: "通知・宣伝",
 };
 
 /** messages 表か、その別名（同じスレッドの他のメールを見るサブクエリ用） */
@@ -90,6 +91,9 @@ function listConds(user: User, folder: Folder | null, filter: ListFilter, t: Mes
   if (filter === "draft") conds.push(eq(t.status, "draft_ready"));
   if (filter === "review") conds.push(eq(t.needsReview, true));
   if (filter === "dates") conds.push(hasDatesSql(t));
+  // 受信箱（フォルダを選んでいないとき）には、自動通知・宣伝を出さない。「通知・宣伝」のタブでだけ見る
+  if (filter === "notices") conds.push(noticeSql(t));
+  else if (!folder) conds.push(sql`not ${noticeSql(t)}`);
   return conds;
 }
 
@@ -98,6 +102,12 @@ function listConds(user: User, folder: Folder | null, filter: ListFilter, t: Mes
 const hasDatesSql = (t: MessagesTable = messages) =>
   sql<boolean>`exists (select 1 from date_candidates d where d.user_id = ${t.userId} and d.gmail_message_id = ${t.gmailMessageId} and d.status in ('candidate', 'tentative'))`;
 const openSql = (t: MessagesTable) => sql`(${t.needsReply} and ${t.status} in ('new', 'draft_ready'))`;
+/**
+ * 自動通知・宣伝（noreply のサービス通知、メルマガ、営業）。ただし返信が要るもの・至急・支払期限のあるものは
+ * 本当に必要な情報なので含めない（受信箱に出す）
+ */
+const noticeSql = (t: MessagesTable) =>
+  sql`(coalesce(${t.senderType} in ('notification', 'promotion'), false) and not ${openSql(t)} and ${t.urgency} <> 'high' and ${t.dueDate} is null)`;
 const freeeSentSql = sql<boolean>`exists (select 1 from freee_uploads f where f.gmail_message_id = "messages"."gmail_message_id" or (f.rfc_message_id is not null and f.rfc_message_id = "messages"."rfc_message_id"))`;
 
 /**
@@ -224,16 +234,26 @@ export async function threadRowsOf(db: Db, user: User, rows: MessageRow[]): Prom
 }
 
 /** 絞り込みタブに出す件数（スレッド数） */
-export async function filterCounts(db: Db, user: User, folder: Folder | null): Promise<Record<"reply" | "draft" | "review", number>> {
-  const count = async (filter: ListFilter) => {
+export async function filterCounts(
+  db: Db,
+  user: User,
+  folder: Folder | null,
+): Promise<Record<"reply" | "draft" | "review" | "notices", number>> {
+  const count = async (filter: ListFilter, extra?: SQL) => {
     const res = await db
       .select({ n: sql<number>`count(distinct ${messages.gmailThreadId})` })
       .from(messages)
-      .where(and(...listConds(user, folder, filter)));
+      .where(and(...listConds(user, folder, filter), ...(extra ? [extra] : [])));
     return Number(res[0]?.n ?? 0);
   };
-  const [reply, draft, review] = await Promise.all([count("reply"), count("draft"), count("review")]);
-  return { reply, draft, review };
+  // 通知・宣伝は未読の数だけ出す（全部の数は多すぎて目安にならない）
+  const [reply, draft, review, notices] = await Promise.all([
+    count("reply"),
+    count("draft"),
+    count("review"),
+    count("notices", eq(messages.unread, true)),
+  ]);
+  return { reply, draft, review, notices };
 }
 
 /** 未読のニュースレター・お知らせの数（受信箱の上にまとめて出す） */

@@ -1,6 +1,6 @@
-import { and, eq, inArray, isNull, max, ne, notInArray, or } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, max, ne, notInArray, or } from "drizzle-orm";
 import type { Db } from "./db";
-import { drafts, messages, users, type User } from "./db/schema";
+import { drafts, messages, users, type MessageRow, type User } from "./db/schema";
 import { folderLabelName, isFolder, STATUS_LABELS } from "./domain";
 import { HistoryExpiredError, type HistoryChanges, type MailApi } from "./google/mail-api";
 import { markRepliedLabels } from "./pipeline";
@@ -254,7 +254,35 @@ export async function countUnclassified(db: Db, user: User): Promise<number> {
 }
 
 export async function requeueUnclassified(db: Db, user: User, now = new Date()): Promise<number> {
-  const rows = await db.select().from(messages).where(unclassifiedConds(user));
+  return requeueRows(db, user, await db.select().from(messages).where(unclassifiedConds(user)), now);
+}
+
+/**
+ * 差出人の種類（人・自動通知・宣伝）がまだ判定されていない、最近のメールの条件。
+ * 人がフォルダを直したもの（manual）は分類し直すと直した結果が消えるので除く
+ */
+function untypedConds(user: User, since: Date) {
+  return and(
+    eq(messages.userId, user.id),
+    isNull(messages.senderType),
+    ne(messages.source, "manual"),
+    notInArray(messages.status, ["archived", "skipped"]),
+    gte(messages.receivedAt, since),
+  );
+}
+
+export async function countUntyped(db: Db, user: User, days = 30, now = new Date()): Promise<number> {
+  const rows = await db.select({ id: messages.id }).from(messages).where(untypedConds(user, new Date(now.getTime() - days * 86400_000)));
+  return rows.length;
+}
+
+/** 最近のメールを Claude で分類し直して、通知・宣伝を受信箱から外せるようにする */
+export async function requeueUntyped(db: Db, user: User, days = 30, now = new Date()): Promise<number> {
+  const rows = await db.select().from(messages).where(untypedConds(user, new Date(now.getTime() - days * 86400_000)));
+  return requeueRows(db, user, rows, now);
+}
+
+async function requeueRows(db: Db, user: User, rows: MessageRow[], now: Date): Promise<number> {
   let n = 0;
   const stamp = now.getTime().toString(36);
   for (const row of rows) {

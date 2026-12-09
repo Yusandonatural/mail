@@ -48,6 +48,8 @@ export const messages = pgTable(
     rfcMessageId: text("rfc_message_id"),
     fromEmail: text("from_email").notNull(),
     fromName: text("from_name"),
+    /** 差出人の種類（SENDER_TYPES）。null は未判定で、人からのメールとして扱う */
+    senderType: text("sender_type"),
     subject: text("subject").notNull().default(""),
     toAddresses: jsonb("to_addresses").$type<string[]>().notNull().default([]),
     folder: text("folder").notNull(),

@@ -31,6 +31,7 @@ describe("Claude の返答の正規化", () => {
     const r = normalizeClassification({
       category: "Tea_Tour",
       needs_reply: true,
+      sender_type: "Newsletter",
       urgency: "URGENT",
       language: "de",
       dates: [{ kind: "meeting", title: "打合せ", start: "2026-10-03T10:00:00+09:00", end: null, all_day: false, note: "" }],

@@ -56,6 +56,12 @@ export default async function InboxPage({
           ))}
         </nav>
       </div>
+      {filter === "notices" ? (
+        <p className="meta notice-hint">
+          返信の要らない自動通知（受付・発送・決済など）・メルマガ・営業のメールです。{folder ? "" : "受信箱の「すべて」には出していません。"}
+          返信が必要・至急・支払期限のあるものは、通知でも受信箱に出します。
+        </p>
+      ) : null}
       {newsletters ? (
         <Link className="bundle" href="/inbox?folder=info">
           <span className="bundle-icon" aria-hidden="true">

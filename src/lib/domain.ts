@@ -93,6 +93,21 @@ export const LANGUAGE_LABELS: Record<Language, string> = {
   zh: "中文",
 };
 
+/**
+ * 差出人の種類。person は人が悠三堂に向けて個別に書いたもの（フォームから届いた問合せ・応募の内容も含む）。
+ * notification はサービスの自動通知（受付・発送・決済・規約変更など）、promotion は宣伝・メルマガ・営業。
+ * 受信箱では、notification・promotion は返信が要るもの・至急・支払期限のあるもの以外を出さない。
+ */
+export const SENDER_TYPES = ["person", "notification", "promotion"] as const;
+export type SenderType = (typeof SENDER_TYPES)[number];
+
+/** noreply などの自動送信用アドレスか（分類に失敗したとき・既存のメールの判定に使う） */
+export function isAutomatedSender(email: string): boolean {
+  const local = email.slice(0, email.lastIndexOf("@")).toLowerCase();
+  if (/no[-_.]?reply|do[-_.]?not[-_.]?reply/.test(local)) return true;
+  return /^(notifications?|notify|alerts?|mailer(-daemon)?|bounces?|postmaster|newsletters?|news|automated|system|marketing|campaign|promo(tion)?s?|mailmagazine|magazine|mag)([+._-].*)?$/.test(local);
+}
+
 export const URGENCIES = ["high", "normal", "low"] as const;
 export type Urgency = (typeof URGENCIES)[number];
 

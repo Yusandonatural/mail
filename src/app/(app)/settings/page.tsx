@@ -33,11 +33,12 @@ import {
   saveUserAction,
   saveNotifyAction,
   reclassifyAction,
+  retypeAction,
   testClaudeAction,
   testShopifyAction,
 } from "@/app/actions/settings";
 import { shopFromEnv } from "@/lib/shopify";
-import { countUnclassified } from "@/lib/sync";
+import { countUnclassified, countUntyped } from "@/lib/sync";
 import { disconnectFreeeAction, selectFreeeCompanyAction } from "@/app/actions/freee";
 import { freeeConfigured } from "@/lib/freee";
 import { pushConfigured } from "@/lib/notify";
@@ -108,7 +109,7 @@ export default async function SettingsPage({
     getSetting(db, "freee"),
     getSetting(db, "notify"),
   ]);
-  const unclassified = await countUnclassified(db, admin);
+  const [unclassified, untyped] = await Promise.all([countUnclassified(db, admin), countUntyped(db, admin, 30)]);
   const calendars = await Promise.resolve()
     .then(() => calendarFor(admin).listCalendars())
     .catch(() => []);
@@ -612,6 +613,17 @@ export default async function SettingsPage({
             </p>
             <div>
               <SubmitButton>分類し直す</SubmitButton>
+            </div>
+          </form>
+        ) : null}
+        {untyped ? (
+          <form action={retypeAction} className="stack" style={{ marginTop: 12 }}>
+            <p className="meta">
+              最近30日のメールのうち {untyped} 通は、自動通知・宣伝かどうかをまだ判定していません（この機能より前に届いたもの）。
+              判定し直すと、返信の要らない通知・メルマガ・営業メールが受信箱から「通知・宣伝」のタブへ移ります。Claude を {untyped} 回使います。
+            </p>
+            <div>
+              <SubmitButton>通知・宣伝を判定し直す</SubmitButton>
             </div>
           </form>
         ) : null}

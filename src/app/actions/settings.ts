@@ -15,7 +15,7 @@ import { putSetting, getSetting } from "@/lib/settings";
 import type { CalendarMap } from "@/lib/db/seed";
 import { requireAdmin } from "@/lib/session";
 import { mailFor } from "@/lib/services";
-import { backfill, requeueUnclassified } from "@/lib/sync";
+import { backfill, requeueUnclassified, requeueUntyped } from "@/lib/sync";
 
 const done = () => revalidatePath("/settings");
 
@@ -245,6 +245,16 @@ export async function saveNotifyAction(formData: FormData): Promise<void> {
   await putSetting(db, "notify", { mode: mode as "urgent" | "replies" | "off" });
   await audit(db, admin.id, "settings_changed", "notify", { mode });
   done();
+}
+
+/** 最近30日のメールで、差出人の種類（人・自動通知・宣伝）が未判定のものを Claude で分類し直す */
+export async function retypeAction(): Promise<void> {
+  const admin = await requireAdmin();
+  const db = await getDb();
+  const n = await requeueUntyped(db, admin, 30);
+  await audit(db, admin.id, "backfill", "sender_type", { queued: n });
+  done();
+  redirect(`/settings?backfill=${n}#backfill`);
 }
 
 export async function reclassifyAction(): Promise<void> {

@@ -222,6 +222,7 @@ describe("分類の正規化（言語・自信・日時）", () => {
     const r = normalizeClassification({
       category: "tour",
       needs_reply: true,
+      sender_type: "person",
       urgency: "normal",
       language: "ja-JP",
       dates: [

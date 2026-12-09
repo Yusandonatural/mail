@@ -108,7 +108,7 @@ describe("絞り込み", () => {
     ]);
     const drafts = await listMessages(db, user, { folder: null, filter: "draft", page: 0 });
     expect(drafts.map((r) => r.gmailMessageId).sort()).toEqual(["personal-draft", "tour-draft"]);
-    expect(await filterCounts(db, user, null)).toEqual({ reply: 3, draft: 2, review: 1 });
+    expect(await filterCounts(db, user, null)).toEqual({ reply: 3, draft: 2, review: 1, notices: 0 });
   });
 });
 

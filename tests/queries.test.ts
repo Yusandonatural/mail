@@ -81,7 +81,7 @@ describe("一覧の取得", () => {
       { userId: staff.id, gmailMessageId: "k1", gmailThreadId: "t1", fromEmail: "a@b.example", folder: "keiri", needsReply: true, status: "new", source: "address", receivedAt: new Date() },
     ]);
     expect(await listMessages(db, staff, { folder: null, filter: "all", page: 0 })).toEqual([]);
-    expect(await filterCounts(db, staff, null)).toEqual({ reply: 0, draft: 0, review: 0 });
+    expect(await filterCounts(db, staff, null)).toEqual({ reply: 0, draft: 0, review: 0, notices: 0 });
     expect(await totalReplyCount(db, staff)).toBe(0);
   });
 

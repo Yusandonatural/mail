@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CATEGORIES, DATE_KINDS, LANGUAGES, URGENCIES, type Category, type DateKind, type Language, type Urgency } from "../domain";
+import { CATEGORIES, DATE_KINDS, LANGUAGES, SENDER_TYPES, URGENCIES, type Category, type DateKind, type Language, type SenderType, type Urgency } from "../domain";
 import { parseDateish } from "../time";
 
 /**
@@ -13,6 +13,7 @@ const oneOf = (values: readonly string[], note: string) => z.string().describe(`
 export const RawClassificationSchema = z.object({
   category: oneOf(CATEGORIES, "最も近い業務カテゴリ"),
   needs_reply: z.boolean().describe("悠三堂から返信が必要なら true"),
+  sender_type: oneOf(SENDER_TYPES, "差出人の種類（person: 人が個別に書いた / notification: サービスの自動通知 / promotion: 宣伝・メルマガ・営業）"),
   urgency: oneOf(URGENCIES, "緊急度"),
   language: oneOf(LANGUAGES, "送信者が書いた言語。それ以外の言語なら en"),
   dates: z
@@ -44,6 +45,8 @@ export type RawClassification = z.infer<typeof RawClassificationSchema>;
 export interface ContentClassification {
   category: Category;
   needs_reply: boolean;
+  /** 無ければ person として扱う（以前の分類・テスト） */
+  sender_type?: SenderType;
   urgency: Urgency;
   language: Language;
   dates: Array<{ kind: DateKind; title: string; start: string; end: string | null; all_day: boolean; note: string }>;
@@ -83,6 +86,8 @@ export function normalizeClassification(raw: RawClassification): ContentClassifi
   return {
     category: category.value,
     needs_reply: raw.needs_reply,
+    // 一覧外の値は人からのメールとして扱う（受信箱から消してしまうより、出しておく方が安全）
+    sender_type: pick(SENDER_TYPES, raw.sender_type ?? "person", "person").value,
     urgency: pick(URGENCIES, raw.urgency, "normal").value,
     language: normalizeLanguage(raw.language),
     // 日時として読めないもの（「来週」など）は予定の候補にしない
