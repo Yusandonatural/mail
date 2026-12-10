@@ -49,6 +49,27 @@ export const DEFAULT_REPLY_TEMPLATE: ReplyTemplate = {
   enFooter: "Best regards,",
 };
 
+/** PDF の請求書に載せる発行元（インボイス制度の登録番号・振込先を含む） */
+export interface InvoiceIssuer {
+  name: string;
+  address: string;
+  contact: string;
+  /** 適格請求書発行事業者の登録番号（T + 13桁） */
+  registrationNumber: string;
+  bankAccount: string;
+  /** 請求書の下に載せる文（お支払いのお願いなど） */
+  footer: string;
+}
+
+export const DEFAULT_INVOICE_ISSUER: InvoiceIssuer = {
+  name: "株式会社悠三堂",
+  address: "",
+  contact: "Web: https://yusando.com",
+  registrationNumber: "",
+  bankAccount: "",
+  footer: "お支払期限までに、下記の口座へお振込みをお願いいたします。振込手数料はご負担ください。",
+};
+
 export interface BusinessHours {
   /** 0=日 … 6=土 */
   days: number[];

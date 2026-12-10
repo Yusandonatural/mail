@@ -137,6 +137,28 @@ export async function saveReplyTemplateAction(formData: FormData): Promise<void>
   done();
 }
 
+/** PDF の請求書の発行元 */
+export async function saveInvoiceIssuerAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin();
+  const db = await getDb();
+  const current = await getSetting(db, "invoiceIssuer");
+  const field = (k: keyof typeof current, max: number) => {
+    const v = formData.get(k);
+    return typeof v === "string" ? v.replace(/\r\n/g, "\n").trim().slice(0, max) : current[k];
+  };
+  const reg = field("registrationNumber", 20).normalize("NFKC").replace(/\s|-/g, "").toUpperCase();
+  await putSetting(db, "invoiceIssuer", {
+    name: field("name", 100),
+    address: field("address", 300),
+    contact: field("contact", 300),
+    registrationNumber: reg,
+    bankAccount: field("bankAccount", 500),
+    footer: field("footer", 1000),
+  });
+  await audit(db, admin.id, "settings_changed", "invoiceIssuer");
+  done();
+}
+
 export async function saveCalendarMapAction(formData: FormData): Promise<void> {
   const admin = await requireAdmin();
   const db = await getDb();

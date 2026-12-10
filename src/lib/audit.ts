@@ -17,7 +17,9 @@ export type AuditAction =
   | "settings_changed"
   | "user_changed"
   | "backfill"
-  | "freee_uploaded";
+  | "freee_uploaded"
+  | "deal_extracted"
+  | "deal_created";
 
 export async function audit(
   db: Db,

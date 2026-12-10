@@ -30,6 +30,7 @@ import {
   saveRuleAction,
   saveSignaturesAction,
   saveReplyTemplateAction,
+  saveInvoiceIssuerAction,
   saveUserAction,
   saveNotifyAction,
   reclassifyAction,
@@ -53,6 +54,7 @@ const JUMPS: Array<[string, string]> = [
   ["auto-draft", "自動下書き"],
   ["signatures", "署名"],
   ["reply-template", "返信の定型文"],
+  ["invoice-issuer", "請求書"],
   ["calendar", "カレンダー"],
   ["freee", "freee"],
   ["notify", "通知"],
@@ -99,9 +101,10 @@ export default async function SettingsPage({
       rows: Array<{ n: number }>;
     }).rows[0]?.n ?? 0,
   );
-  const [signatures, replyTemplate, hours, calendarMap, autoDraft, businessContext, freee, notify] = await Promise.all([
+  const [signatures, replyTemplate, invoiceIssuer, hours, calendarMap, autoDraft, businessContext, freee, notify] = await Promise.all([
     getSetting(db, "signatures"),
     getSetting(db, "replyTemplate"),
+    getSetting(db, "invoiceIssuer"),
     getSetting(db, "businessHours"),
     getSetting(db, "calendarMap"),
     getSetting(db, "autoDraft"),
@@ -397,6 +400,42 @@ export default async function SettingsPage({
             <div>
               <label htmlFor="tpl-en-footer">英語のフッター（この後に署名）</label>
               <textarea id="tpl-en-footer" name="enFooter" rows={3} defaultValue={replyTemplate.enFooter} />
+            </div>
+          </div>
+          <SubmitButton>保存</SubmitButton>
+        </form>
+      </section>
+
+      <section className="panel" aria-labelledby="invoice-issuer">
+        <h2 id="invoice-issuer">請求書（PDF）の発行元</h2>
+        <form action={saveInvoiceIssuerAction} className="stack">
+          <p className="meta">
+            メール画面の「Claude に頼む → 請求書を作る → PDF」で作る請求書に載せます。インボイス制度の登録番号（T + 13桁）と振込先を入れてください。
+          </p>
+          <div className="grid2">
+            <div>
+              <label htmlFor="iss-name">会社名</label>
+              <input id="iss-name" name="name" defaultValue={invoiceIssuer.name} />
+            </div>
+            <div>
+              <label htmlFor="iss-reg">登録番号</label>
+              <input id="iss-reg" name="registrationNumber" defaultValue={invoiceIssuer.registrationNumber} placeholder="T1234567890123" />
+            </div>
+            <div>
+              <label htmlFor="iss-address">住所</label>
+              <textarea id="iss-address" name="address" rows={3} defaultValue={invoiceIssuer.address} />
+            </div>
+            <div>
+              <label htmlFor="iss-contact">連絡先（電話・メール・Web）</label>
+              <textarea id="iss-contact" name="contact" rows={3} defaultValue={invoiceIssuer.contact} />
+            </div>
+            <div>
+              <label htmlFor="iss-bank">振込先</label>
+              <textarea id="iss-bank" name="bankAccount" rows={3} defaultValue={invoiceIssuer.bankAccount} placeholder="〇〇銀行 〇〇支店 普通 1234567 カ）ユウサンドウ" />
+            </div>
+            <div>
+              <label htmlFor="iss-footer">下に載せる文</label>
+              <textarea id="iss-footer" name="footer" rows={3} defaultValue={invoiceIssuer.footer} />
             </div>
           </div>
           <SubmitButton>保存</SubmitButton>

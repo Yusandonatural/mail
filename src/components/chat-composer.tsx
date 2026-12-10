@@ -68,6 +68,19 @@ export function ChatComposer({
     }
   }, [body, rowId]);
 
+  // 「Claude に頼む」で作った支払いリンクなどを、本文の末尾に入れる
+  useEffect(() => {
+    const onInsert = (e: Event) => {
+      const text = (e as CustomEvent<string>).detail;
+      if (typeof text !== "string" || !text) return;
+      setBody((b) => (b.trim() ? `${b.replace(/\s+$/, "")}\n\n${text}` : text));
+      area.current?.focus();
+      area.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    };
+    window.addEventListener("chat-insert", onInsert);
+    return () => window.removeEventListener("chat-insert", onInsert);
+  }, []);
+
   const full = useMemo(
     () => composeChatReply({ body, lang, name, template: texts.template, signature: texts.signatures[lang] }),
     [body, lang, name, texts],

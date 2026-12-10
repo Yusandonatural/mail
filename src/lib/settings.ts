@@ -11,6 +11,8 @@ import {
   DEFAULT_NOTIFY,
   DEFAULT_REPLY_LINKS,
   DEFAULT_REPLY_TEMPLATE,
+  DEFAULT_INVOICE_ISSUER,
+  type InvoiceIssuer,
   type ReplyTemplate,
   type ReplyLinks,
   type FreeeSetting,
@@ -39,6 +41,7 @@ interface SettingTypes {
   claudeHealth: ClaudeHealth;
   replyLinks: ReplyLinks;
   replyTemplate: ReplyTemplate;
+  invoiceIssuer: InvoiceIssuer;
 }
 
 const DEFAULTS: SettingTypes = {
@@ -52,6 +55,7 @@ const DEFAULTS: SettingTypes = {
   claudeHealth: { lastError: null, lastErrorAt: null, lastOkAt: null },
   replyLinks: DEFAULT_REPLY_LINKS,
   replyTemplate: DEFAULT_REPLY_TEMPLATE,
+  invoiceIssuer: DEFAULT_INVOICE_ISSUER,
 };
 
 export type SettingKey = keyof SettingTypes;

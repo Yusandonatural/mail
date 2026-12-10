@@ -582,6 +582,72 @@ details.subtle[open] > summary { margin-bottom: 10px; }
 .composer-preview[open] { flex-basis: 100%; }
 .composer-full { white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; font-size: 13.5px; line-height: 1.75; margin: 6px 0; padding: 10px 12px; background: var(--bg); border-radius: var(--radius-sm); max-height: 320px; overflow: auto; }
 
+/* Claude に頼む（注文・請求書） */
+.deal-choose { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.deal-where { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.deal-where select { width: auto; }
+.deal-form { border-top: 1px solid var(--line); padding-top: 12px; }
+.deal-form-head { display: flex; flex-direction: column; gap: 2px; }
+.deal-form label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; margin: 0; }
+.deal-form label.inline { flex-direction: row; align-items: center; gap: 6px; }
+.deal-missing { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
+.deal-lines { display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; }
+.deal-line { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); }
+.deal-line-nums { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.deal-line-nums label { width: 6.5em; }
+.deal-line-nums label:nth-child(3) { width: 8.5em; }
+.deal-line-amount { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; padding-bottom: 6px; }
+.deal-totals { margin: 0; display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+.deal-total-row { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; }
+.deal-total-row dt { color: var(--muted); }
+.deal-total-row dd { margin: 0; }
+.deal-total-row.deal-grand { font-size: 16px; font-weight: 700; border-top: 1px solid var(--line); padding-top: 4px; margin-top: 2px; }
+.deal-total-row.deal-grand dt { color: var(--ink); }
+.deal-result { border: 1px solid var(--ok); background: var(--ok-soft); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.deal-result strong { color: var(--ok); }
+.deal-history ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.deal-history li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: 13px; }
+button.confirming { box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* 請求書（印刷・PDF） */
+.invoice-page { min-height: 100vh; background: var(--bg); padding: 16px; }
+.invoice-tools { max-width: 800px; margin: 0 auto 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.invoice-sheet { max-width: 800px; margin: 0 auto; background: #fff; color: #1b1f27; padding: 48px 52px; box-shadow: var(--shadow); font-size: 13px; line-height: 1.7; }
+.invoice-sheet .pre { white-space: pre-wrap; }
+.invoice-sheet p { margin: 0; }
+.invoice-sheet h2 { font-size: 13px; margin: 0 0 4px; }
+.inv-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid #1b1f27; padding-bottom: 12px; }
+.inv-head h1 { font-size: 26px; letter-spacing: 0.4em; margin: 0; }
+.inv-meta { margin: 0; display: grid; gap: 2px; font-size: 12.5px; }
+.inv-meta div { display: flex; gap: 12px; justify-content: flex-end; }
+.inv-meta dt { color: #555; }
+.inv-meta dd { margin: 0; font-variant-numeric: tabular-nums; }
+.inv-parties { display: flex; justify-content: space-between; gap: 24px; margin: 20px 0; }
+.inv-to-name { font-size: 18px; font-weight: 700; border-bottom: 1px solid #1b1f27; padding-bottom: 2px; margin-bottom: 4px !important; }
+.inv-subject { margin-top: 6px !important; }
+.inv-lead { margin-top: 10px !important; }
+.inv-amount { margin-top: 6px !important; font-size: 15px; }
+.inv-amount strong { font-size: 22px; margin: 0 6px; font-variant-numeric: tabular-nums; }
+.inv-from { text-align: right; font-size: 12.5px; min-width: 200px; }
+.inv-from-name { font-size: 15px; font-weight: 700; }
+.inv-lines, .inv-totals { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.inv-lines th, .inv-lines td { border-bottom: 1px solid #d5d9e0; padding: 6px 8px; text-align: left; }
+.inv-lines thead th { background: #f1f3f6; font-weight: 600; font-size: 12px; }
+.invoice-sheet .num { text-align: right; white-space: nowrap; }
+.inv-reduced { color: #555; }
+.inv-totals { margin-top: 12px; width: auto; margin-left: auto; }
+.inv-totals th, .inv-totals td { padding: 4px 8px; font-weight: 400; text-align: left; font-size: 12.5px; }
+.inv-totals .inv-grand th, .inv-totals .inv-grand td { font-weight: 700; font-size: 15px; border-top: 2px solid #1b1f27; }
+.inv-note { font-size: 11.5px; color: #555; text-align: right; }
+.inv-bank, .inv-memo { margin-top: 18px; border: 1px solid #d5d9e0; padding: 10px 12px; }
+.inv-footer { margin-top: 18px !important; font-size: 12px; color: #444; }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  .invoice-page { background: #fff; padding: 0; min-height: 0; }
+  .invoice-tools { display: none; }
+  .invoice-sheet { box-shadow: none; padding: 0; max-width: none; }
+}
+
 .thread-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
 .meta { color: var(--muted); font-size: 12.5px; }
 .stack { display: flex; flex-direction: column; gap: 10px; }
@@ -808,6 +874,9 @@ a.day-title:hover { color: var(--accent); }
   .bubble-name { margin-left: 2px; }
   .composer-name input { width: 9em; }
   .composer-row button.send { min-height: 44px; min-width: 96px; justify-content: center; }
+  .invoice-sheet { padding: 24px 18px; }
+  .inv-parties { flex-direction: column; }
+  .inv-from { text-align: left; }
   .panel { padding: 16px; }
   /* 表は1行ずつ縦に積む（設定の利用者・アドレス） */
   table.rtable, table.rtable tbody, table.rtable tr, table.rtable td { display: block; width: auto; }

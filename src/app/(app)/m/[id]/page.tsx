@@ -42,6 +42,10 @@ import { DraftCreate, DraftEditor, type DraftView } from "@/components/draft-edi
 import { SubmitButton } from "@/components/submit-button";
 import { Avatar, formatAmount } from "@/components/message-row";
 import { FreeePanel } from "@/components/freee-panel";
+import { DealPanel, type DealKindOption } from "@/components/deal-panel";
+import { dealsForThread } from "@/lib/deals/run";
+import { isDealKind } from "@/lib/deals/types";
+import { shopWriterFromEnv } from "@/lib/shopify";
 import { MarkRead } from "@/components/mark-read";
 import { Translation } from "@/components/translation";
 import { isMostlyJapanese } from "@/lib/translate";
@@ -184,6 +188,30 @@ export default async function MessagePage({
     canSeeFolder(user, "keiri") &&
     (row.folder === "keiri" || row.secondaryFolders.includes("keiri")) &&
     receiptFiles.length > 0;
+  // 「Claude に頼む」：注文の登録・請求書の作成。連携していないものは理由を出して選べなくする
+  const shopReady = Boolean(shopWriterFromEnv());
+  const freeeReady = Boolean(freeeSetting.refreshTokenEnc && freeeSetting.companyId);
+  const dealOptions: DealKindOption[] = [
+    { kind: "shopify_order", disabled: shopReady ? null : "Shopify と連携していません" },
+    { kind: "shopify_invoice", disabled: shopReady ? null : "Shopify と連携していません" },
+    {
+      kind: "freee_invoice",
+      disabled: !(isAdmin(user) || canSeeFolder(user, "keiri")) ? "経理を見られる人だけが使えます" : freeeReady ? null : "freee と連携していません",
+    },
+    { kind: "pdf_invoice", disabled: null },
+  ];
+  const dealHistory = (await dealsForThread(db, user.id, row.gmailThreadId))
+    .filter((d) => isDealKind(d.kind))
+    .map((d) => ({
+      id: d.id,
+      kind: d.kind as DealKindOption["kind"],
+      reference: d.reference,
+      url: d.url,
+      payUrl: d.payUrl,
+      total: d.total,
+      currency: d.currency,
+      createdAt: formatJst(d.createdAt),
+    }));
   const sent = showFreee ? new Map((await uploadsFor(db, row)).map((u) => [u.dedupeKey, u.receiptId])) : new Map();
 
   // 一覧はスレッドで1行なので、スレッドのどれかが未読なら開いた時点でまとめて既読にする
@@ -477,6 +505,8 @@ export default async function MessagePage({
               <DraftCreate rowId={row.id} />
             )}
           </div>
+
+          {loadError ? null : <DealPanel rowId={row.id} options={dealOptions} history={dealHistory} />}
 
           {candidates.length ? (
             <section className="panel" aria-labelledby="dates-head">

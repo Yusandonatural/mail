@@ -152,9 +152,90 @@ export function orderSearchQuery(q: { email?: string; orderNumber?: string }): s
   return terms.length ? terms.join(" OR ") : null;
 }
 
-class ShopifyError extends Error {}
+export class ShopifyError extends Error {}
 
-export class ShopifyStore implements ShopInfo {
+/** 注文・請求書のために選べる商品（バリエーション） */
+export interface ShopVariant {
+  variantId: string;
+  label: string;
+  price: number;
+  sku: string | null;
+  available: boolean;
+}
+
+export interface DraftOrderInput {
+  email: string | null;
+  phone: string | null;
+  currency: string;
+  lines: Array<{ title: string; quantity: number; unitPrice: number; variantId: string | null; variantPrice: number | null; taxable: boolean }>;
+  shippingFee: number;
+  shippingAddress: {
+    firstName: string;
+    lastName: string;
+    company: string;
+    phone: string;
+    zip: string;
+    province: string;
+    city: string;
+    address1: string;
+    address2: string;
+    countryCode: string;
+  } | null;
+  note: string;
+  tags: string[];
+  taxExempt: boolean;
+}
+
+export interface DraftOrderResult {
+  id: string;
+  name: string;
+  adminUrl: string;
+  invoiceUrl: string | null;
+}
+
+/** Shopify に書き込む操作（下書き注文を作るだけ。完了・請求書メールの送信はしない） */
+export interface ShopWriter {
+  findVariants(query: string): Promise<ShopVariant[]>;
+  createDraftOrder(input: DraftOrderInput): Promise<DraftOrderResult>;
+}
+
+const VARIANTS = `query Variants($q: String!) {
+  products(first: 5, query: $q, sortKey: RELEVANCE) {
+    nodes {
+      title status
+      variants(first: 10) { nodes { id title price sku availableForSale } }
+    }
+  }
+}`;
+
+const DRAFT_ORDER_CREATE = `mutation DraftOrderCreate($input: DraftOrderInput!) {
+  draftOrderCreate(input: $input) {
+    draftOrder { id name legacyResourceId invoiceUrl }
+    userErrors { field message }
+  }
+}`;
+
+/** 日本の都道府県名を Shopify の provinceCode（JP-13 など）にする */
+export const JP_PREFECTURES = [
+  "北海道", "青森県", "岩手県", "宮城県", "秋田県", "山形県", "福島県", "茨城県", "栃木県", "群馬県",
+  "埼玉県", "千葉県", "東京都", "神奈川県", "新潟県", "富山県", "石川県", "福井県", "山梨県", "長野県",
+  "岐阜県", "静岡県", "愛知県", "三重県", "滋賀県", "京都府", "大阪府", "兵庫県", "奈良県", "和歌山県",
+  "鳥取県", "島根県", "岡山県", "広島県", "山口県", "徳島県", "香川県", "愛媛県", "高知県", "福岡県",
+  "佐賀県", "長崎県", "熊本県", "大分県", "宮崎県", "鹿児島県", "沖縄県",
+];
+
+export function provinceCode(countryCode: string, province: string): string | undefined {
+  const p = province.trim();
+  if (!p) return undefined;
+  if (countryCode === "JP") {
+    const i = JP_PREFECTURES.findIndex((name) => name === p || name.replace(/[都道府県]$/, "") === p.replace(/[都道府県]$/, ""));
+    return i >= 0 ? `JP-${String(i + 1).padStart(2, "0")}` : undefined;
+  }
+  // 州のコード（CA・NY など）が書かれていればそのまま使う
+  return /^[A-Z]{2,3}$/.test(p) ? p : undefined;
+}
+
+export class ShopifyStore implements ShopInfo, ShopWriter {
   private policyCache: { at: number; text: string } | null = null;
 
   constructor(
@@ -206,6 +287,91 @@ export class ShopifyStore implements ShopInfo {
     return formatOrders(mine) ?? "このお客様の注文は見つかりませんでした。";
   }
 
+  async findVariants(query: string): Promise<ShopVariant[]> {
+    const q = query.trim().slice(0, 100).replace(/[()]/g, " ");
+    if (!q) return [];
+    const data = await this.gql<{
+      products: { nodes: Array<{ title: string; status: string; variants: { nodes: Array<{ id: string; title: string; price: string; sku: string | null; availableForSale: boolean }> } }> };
+    }>(VARIANTS, { q: `(${q}) AND status:active` });
+    return data.products.nodes
+      .filter((p) => p.status === "ACTIVE")
+      .flatMap((p) =>
+        p.variants.nodes.map((v) => ({
+          variantId: v.id,
+          label: v.title === "Default Title" ? p.title : `${p.title}（${v.title}）`,
+          price: Number(v.price),
+          sku: v.sku,
+          available: v.availableForSale,
+        })),
+      )
+      .slice(0, 12);
+  }
+
+  async createDraftOrder(input: DraftOrderInput): Promise<DraftOrderResult> {
+    const currency = input.currency;
+    const money = (amount: number) => ({ amount: amount.toFixed(currency === "JPY" ? 0 : 2), currencyCode: currency });
+    const addr = input.shippingAddress;
+    const variables = {
+      input: {
+        email: input.email || undefined,
+        phone: input.phone || undefined,
+        presentmentCurrencyCode: currency,
+        note: input.note || undefined,
+        tags: input.tags,
+        taxExempt: input.taxExempt,
+        // 管理画面で確かめてから、人が請求書を送る・注文を完了する
+        visibleToCustomer: false,
+        lineItems: input.lines.map((l) =>
+          l.variantId
+            ? {
+                variantId: l.variantId,
+                quantity: l.quantity,
+                // 卸値など、商品の価格と違う単価にしたときだけ上書きする
+                ...(l.variantPrice === null || Math.abs(l.variantPrice - l.unitPrice) > 0.001 ? { priceOverride: money(l.unitPrice) } : {}),
+              }
+            : { title: l.title, quantity: l.quantity, originalUnitPriceWithCurrency: money(l.unitPrice), taxable: l.taxable, requiresShipping: true },
+        ),
+        ...(input.shippingFee > 0 ? { shippingLine: { title: "送料", priceWithCurrency: money(input.shippingFee) } } : {}),
+        ...(addr
+          ? {
+              shippingAddress: {
+                firstName: addr.firstName || undefined,
+                lastName: addr.lastName || undefined,
+                company: addr.company || undefined,
+                phone: addr.phone || undefined,
+                zip: addr.zip || undefined,
+                city: addr.city || undefined,
+                address1: addr.address1 || undefined,
+                address2: addr.address2 || undefined,
+                countryCode: addr.countryCode,
+                provinceCode: provinceCode(addr.countryCode, addr.province),
+              },
+            }
+          : {}),
+      },
+    };
+    let data: { draftOrderCreate: { draftOrder: { id: string; name: string; legacyResourceId: string; invoiceUrl: string | null } | null; userErrors: Array<{ field: string[] | null; message: string }> } };
+    try {
+      data = await this.gql(DRAFT_ORDER_CREATE, variables);
+    } catch (err) {
+      if (err instanceof ShopifyError && /access|scope|permission/i.test(err.message)) {
+        throw new ShopifyError("Shopify のトークンに下書き注文を作る権限（write_draft_orders）がありません。Shopify のアプリ設定で権限を足してください");
+      }
+      throw err;
+    }
+    const r = data.draftOrderCreate;
+    if (r.userErrors.length || !r.draftOrder) {
+      throw new ShopifyError(`Shopify が受け付けませんでした：${r.userErrors.map((e) => e.message).join(" / ") || "不明"}`);
+    }
+    const store = this.domain.replace(/\.myshopify\.com$/, "");
+    return {
+      id: r.draftOrder.id,
+      name: r.draftOrder.name,
+      adminUrl: `https://admin.shopify.com/store/${store}/draft_orders/${r.draftOrder.legacyResourceId}`,
+      invoiceUrl: r.draftOrder.invoiceUrl,
+    };
+  }
+
   async policies(): Promise<string> {
     if (this.policyCache && Date.now() - this.policyCache.at < 3600_000) return this.policyCache.text;
     const data = await this.gql<{
@@ -219,6 +385,12 @@ export class ShopifyStore implements ShopInfo {
 }
 
 let store: ShopifyStore | null | undefined;
+
+/** 下書き注文を作れる Shopify（設定されていなければ null） */
+export function shopWriterFromEnv(): ShopWriter | null {
+  shopFromEnv();
+  return store ?? null;
+}
 
 export function shopFromEnv(): ShopInfo | null {
   if (store !== undefined) return store;

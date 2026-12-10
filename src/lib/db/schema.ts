@@ -277,5 +277,37 @@ export const pushSubscriptions = pgTable("push_subscriptions", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * メールのやり取りから作った注文・請求書の記録（Shopify の下書き注文、freee の請求書、PDF の請求書）。
+ * PDF の請求書は、ここに保存した内容から画面で描く
+ */
+export const dealActions = pgTable(
+  "deal_actions",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id),
+    gmailThreadId: text("gmail_thread_id").notNull(),
+    gmailMessageId: text("gmail_message_id").notNull(),
+    /** DEAL_KINDS */
+    kind: text("kind").notNull(),
+    /** 外部の番号（Shopify の #D12、freee の請求書番号、PDF の請求書番号） */
+    reference: text("reference").notNull().default(""),
+    externalId: text("external_id"),
+    /** 開いて確かめる画面（Shopify の管理画面・freee・印刷用の画面） */
+    url: text("url"),
+    /** お客様が支払う画面（Shopify の請求書） */
+    payUrl: text("pay_url"),
+    /** 作ったときの内容（DealForm） */
+    form: jsonb("form").notNull(),
+    total: doublePrecision("total").notNull().default(0),
+    currency: text("currency").notNull().default("JPY"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("deal_actions_thread").on(t.userId, t.gmailThreadId)],
+);
+
+export type DealActionRow = typeof dealActions.$inferSelect;
 export type FreeeUpload = typeof freeeUploads.$inferSelect;
 export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
