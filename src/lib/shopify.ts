@@ -13,6 +13,49 @@ export interface ShopInfo {
   findOrders(q: { customerEmail: string; orderNumber?: string }): Promise<string>;
   /** 配送・返品・支払いなどストアの規約 */
   policies(): Promise<string>;
+  /** オンラインストアのページ（LP・案内ページ）を探す。URL と内容の抜粋 */
+  searchPages?(query: string): Promise<string>;
+}
+
+interface PageNode {
+  title: string;
+  handle: string;
+  body: string;
+  bodySummary: string;
+  isPublished: boolean;
+  updatedAt: string;
+}
+
+const PAGES = `query Pages($q: String) {
+  pages(first: 100, query: $q, sortKey: UPDATED_AT, reverse: true) {
+    nodes { title handle body bodySummary isPublished updatedAt }
+  }
+}`;
+
+const SHOP_DOMAIN = `query { shop { primaryDomain { url } } }`;
+
+/** 検索語でページを並べる（タイトルに当たるものを重く）。日本語は分かち書きできないので語の出現で数える */
+export function rankPages<T extends { title: string; text: string }>(pages: T[], query: string): T[] {
+  const norm = (v: string) => v.normalize("NFKC").toLowerCase();
+  const terms = norm(query)
+    .split(/[\s、,・/]+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2 || /[^\x00-\x7f]/.test(t));
+  if (!terms.length) return [];
+  const scored = pages
+    .map((p) => {
+      const title = norm(p.title);
+      const text = norm(p.text);
+      let score = 0;
+      for (const t of terms) {
+        if (title.includes(t)) score += 5;
+        if (text.includes(t)) score += 1;
+      }
+      return { p, score };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score);
+  return scored.map((x) => x.p);
 }
 
 interface OrderNode {
@@ -237,6 +280,7 @@ export function provinceCode(countryCode: string, province: string): string | un
 
 export class ShopifyStore implements ShopInfo, ShopWriter {
   private policyCache: { at: number; text: string } | null = null;
+  private pageCache: { at: number; base: string; pages: Array<{ title: string; url: string; text: string }> } | null = null;
 
   constructor(
     private domain: string,
@@ -372,6 +416,47 @@ export class ShopifyStore implements ShopInfo, ShopWriter {
     };
   }
 
+  /**
+   * 公開中のページ（LP）を1時間ごとに読み直す。本文がテーマのセクションで作られていて
+   * Admin API の本文が空に近いページは、公開ページを読んで内容を取る
+   */
+  private async loadPages(): Promise<{ base: string; pages: Array<{ title: string; url: string; text: string }> }> {
+    if (this.pageCache && Date.now() - this.pageCache.at < 3600_000) return this.pageCache;
+    const [shop, data] = await Promise.all([
+      this.gql<{ shop: { primaryDomain: { url: string } } }>(SHOP_DOMAIN),
+      this.gql<{ pages: { nodes: PageNode[] } }>(PAGES, { q: "published_status:published" }),
+    ]);
+    const base = shop.shop.primaryDomain.url.replace(/\/$/, "");
+    const pages = await Promise.all(
+      data.pages.nodes
+        .filter((p) => p.isPublished)
+        .map(async (p) => {
+          const url = `${base}/pages/${p.handle}`;
+          let text = htmlToPlain(p.body || p.bodySummary || "", 3000);
+          if (text.length < 80) text = (await fetchPublicText(url)) || text;
+          return { title: p.title, url, text };
+        }),
+    );
+    this.pageCache = { at: Date.now(), base, pages };
+    return this.pageCache;
+  }
+
+  async searchPages(query: string): Promise<string> {
+    const { pages } = await this.loadPages();
+    if (!pages.length) return "公開中のページはありません。";
+    const hits = rankPages(pages, query).slice(0, 4);
+    if (!hits.length) {
+      // 当たらなければ、ページの一覧（タイトルと URL）を返して選ばせる
+      return [
+        `「${query}」に当たるページは見つかりませんでした。公開中のページの一覧：`,
+        ...pages.slice(0, 60).map((p) => `- ${p.title}: ${p.url}`),
+      ].join("\n");
+    }
+    return hits
+      .map((p) => [`## ${p.title}`, `URL: ${p.url}`, p.text ? p.text.slice(0, 1500) : "（本文を読めませんでした）"].join("\n"))
+      .join("\n\n");
+  }
+
   async policies(): Promise<string> {
     if (this.policyCache && Date.now() - this.policyCache.at < 3600_000) return this.policyCache.text;
     const data = await this.gql<{
@@ -381,6 +466,25 @@ export class ShopifyStore implements ShopInfo, ShopWriter {
       data.shop.shopPolicies.map((p) => `## ${p.title}\n${htmlToPlain(p.body)}`).join("\n\n") || "ストアの規約は登録されていません。";
     this.policyCache = { at: Date.now(), text };
     return text;
+  }
+}
+
+/**
+ * 公開中のストアのページを読んで本文だけにする（テーマのセクションで作った LP 用）。
+ * ヘッダー・フッター・スクリプトは落とし、<main> があればその中だけ使う。読めなければ空文字
+ */
+export async function fetchPublicText(url: string, fetchImpl: typeof fetch = fetch): Promise<string> {
+  try {
+    const res = await fetchImpl(url, { signal: AbortSignal.timeout(8000), headers: { "User-Agent": "YusandoMail/1.0" } });
+    if (!res.ok) return "";
+    const html = await res.text();
+    const main = html.match(/<main\b[\s\S]*?<\/main>/i)?.[0] ?? html;
+    const cleaned = main
+      .replace(/<(header|footer|nav|form|svg|noscript)\b[\s\S]*?<\/\1>/gi, "")
+      .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, "");
+    return htmlToPlain(cleaned, 3000);
+  } catch {
+    return "";
   }
 }
 

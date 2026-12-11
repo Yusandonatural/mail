@@ -320,7 +320,14 @@ export async function testShopifyAction(): Promise<void> {
   else {
     try {
       const out = await shop.searchProducts("茶");
-      result = `ok:${out.split("\n")[0].slice(0, 80)}`;
+      // ページ（LP）を読む権限（read_online_store_pages）も確かめる
+      const pages = shop.searchPages
+        ? await shop
+            .searchPages("卸")
+            .then(() => "ページ（LP）も読めます")
+            .catch((e: unknown) => `ページ（LP）を読めません：${e instanceof Error ? e.message.slice(0, 80) : String(e)}（read_online_store_pages の権限を足してください）`)
+        : "";
+      result = `ok:${out.split("\n")[0].slice(0, 80)}${pages ? ` ／ ${pages}` : ""}`;
     } catch (err) {
       result = `ng:${err instanceof Error ? err.message.slice(0, 160) : String(err)}`;
     }

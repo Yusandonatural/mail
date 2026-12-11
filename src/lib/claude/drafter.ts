@@ -69,6 +69,7 @@ const RULES = `あなたは株式会社悠三堂の代表・礒﨑遼太郎の�
 
 調べてから書く（ツール）:
 - 商品・価格・在庫・送料・返品に触れるときは、書く前にツールで確かめ、確かめた値だけを書く。オンラインストアの小売価格・販売中かどうか・商品ページの URL は search_products の結果をそのまま書いてよい（在庫は「現在」と添える）。配送・返品の決まりは shop_policies で確かめる。
+- 問い合わせの内容に合う案内ページ（LP）がストアにあれば、search_pages で探して内容を確かめ、返信の自然な位置にそのページの URL をそのまま書いて案内する（卸・茶ツアー・ラーニングプログラム・季節の特集・ギフトなど）。ページに書かれていることは案内に使ってよいが、書かれていない条件は作らない。当たるページが無ければ URL は書かない。
 - 注文・発送の問い合わせは find_orders で調べる（本文に注文番号があれば指定し、無ければ省略してお客様の最近の注文を見る）。見つかった注文の状況（支払・発送・追跡番号）を答えに使う。見つからなければ【要確認：注文番号】として尋ねる。
 - 見学・茶ツアー・インターン・打合せ・取材など日程が話題なら、カレンダーを確かめる。相手が日時を挙げていれば check_calendar でその日を見て、空いていれば「その日時は今のところ空いております」と書き、埋まっていれば find_free_slots で代わりの候補を示す。日程の相談なら find_free_slots で候補を2〜3つ示す。いずれも「最終的なご案内は改めて」のように確定はさせない。ほかの予定の中身（誰と何をするか）は相手に書かない。
 - ツールが使えない・失敗した・見つからないときは、推測で書かずに【要確認】にする。
@@ -210,6 +211,17 @@ export function draftTools(tools: DraftTools, log: string[], customerEmail = "")
             shop.findOrders({ customerEmail, orderNumber: order_number }),
           ),
       }),
+      ...(shop.searchPages
+        ? [
+            betaZodTool({
+              name: "search_pages",
+              description:
+                "悠三堂のオンラインストア（Shopify）のページ（LP・特集・卸・茶ツアー・ラーニングプログラムなどの案内ページ）を探す。ページのタイトル・URL・内容の抜粋が返る。当たらなければ公開中のページの一覧が返る。",
+              inputSchema: z.object({ query: z.string().min(1).describe("探すキーワード（例: 卸、茶ツアー、花のお茶、ギフト、tea apprenticeship）") }),
+              run: ({ query }: { query: string }) => safe(`Shopify ページ検索「${query}」`, () => shop.searchPages!(query)),
+            }),
+          ]
+        : []),
       betaZodTool({
         name: "shop_policies",
         description: "オンラインストアの規約（配送・送料・返品・返金・支払い）を読む。",
