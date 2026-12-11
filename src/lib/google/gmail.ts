@@ -134,6 +134,17 @@ export class GoogleMailApi implements MailApi {
     return this.toRef(res.data);
   }
 
+  async deleteDraft(draftId: string) {
+    try {
+      await this.api.users.drafts.delete({ userId: "me", id: draftId });
+    } catch (err) {
+      // 既に送信・削除されていれば何もしない
+      const status = (err as { code?: number; status?: number }).code ?? (err as { status?: number }).status;
+      if (status === 404) return;
+      throw err;
+    }
+  }
+
   async listDrafts(max: number) {
     const out: Array<{ draftId: string; messageId: string; threadId: string }> = [];
     let pageToken: string | undefined;

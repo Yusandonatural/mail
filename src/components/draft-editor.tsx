@@ -31,6 +31,8 @@ export interface DraftView {
   notes: string;
   version: number;
   instruction: string | null;
+  /** auto・manual・gmail・chat など（チャットの返信欄が、Claude の下書きを見分けるのに使う） */
+  generatedBy?: string;
 }
 
 export function DraftEditor({

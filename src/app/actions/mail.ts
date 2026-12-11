@@ -246,6 +246,19 @@ export async function markSentAction(draftRowId: number): Promise<ActionResult> 
   try {
     const { user, db, d } = await ownDraft(draftRowId);
     await db.update(drafts).set({ status: "sent" }).where(eq(drafts.id, d.id));
+    const mail = mailFor(user);
+    // チャットの返信欄から送ったときは、Claude が作った（アプリの）下書きが Gmail の下書きに残るので片付ける。
+    // Gmail の画面や Claude のスキルで人が作った下書き（gmail）は消さない
+    if (d.generatedBy === "chat") {
+      const leftovers = await db
+        .select()
+        .from(drafts)
+        .where(and(eq(drafts.userId, user.id), eq(drafts.gmailThreadId, d.gmailThreadId), eq(drafts.status, "ready")));
+      for (const o of leftovers) {
+        if (o.generatedBy === "gmail") continue;
+        await mail.deleteDraft(o.gmailDraftId).catch((e) => console.error("delete leftover draft failed", e));
+      }
+    }
     // 同じスレッドの他の案は役目を終えたので閉じる
     await db
       .update(drafts)
@@ -261,7 +274,6 @@ export async function markSentAction(draftRowId: number): Promise<ActionResult> 
           inArray(messages.status, ["new", "draft_ready"]),
         ),
       );
-    const mail = mailFor(user);
     const labels = new LabelResolver(mail);
     const remove = (
       await Promise.all([labels.existingId(STATUS_LABELS.needsReply), labels.existingId(STATUS_LABELS.draftReady)])

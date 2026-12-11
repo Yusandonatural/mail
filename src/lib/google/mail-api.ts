@@ -119,6 +119,8 @@ export interface MailApi {
   trashMessage(id: string): Promise<void>;
   createDraft(raw: string, threadId: string | null): Promise<DraftRef>;
   updateDraft(draftId: string, raw: string, threadId: string | null): Promise<DraftRef>;
+  /** 下書きを消す（チャットから送ったあと、使わなかったアプリの下書きを片付ける）。無ければ何もしない */
+  deleteDraft(draftId: string): Promise<void>;
   /** 無ければ（送信済み・削除済み）null */
   /** Gmail にある下書きの一覧（新しい順、最大 max 件） */
   listDrafts(max: number): Promise<Array<{ draftId: string; messageId: string; threadId: string }>>;

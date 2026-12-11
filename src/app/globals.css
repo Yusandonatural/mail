@@ -573,6 +573,9 @@ details.subtle[open] > summary { margin-bottom: 10px; }
 .composer-opts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .composer-name { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; color: var(--muted); }
 .composer-name input { width: 12em; padding: 4px 8px; font-size: 13px; }
+.composer-ai { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ai-insert { border-radius: 999px; padding: 4px 12px; font-size: 12.5px; min-height: 0; background: var(--accent-soft); border-color: transparent; color: var(--accent); font-weight: 600; }
+.ai-insert:hover { filter: brightness(0.97); background: var(--accent-soft); }
 .composer-text { width: 100%; resize: none; border: 0; padding: 4px 2px; font-size: 15px; line-height: 1.7; min-height: 72px; max-height: 320px; background: transparent; box-shadow: none; }
 .composer-text:focus { box-shadow: none; }
 .composer-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; }

@@ -161,6 +161,9 @@ export class FakeMail implements MailApi {
     this.drafts.set(draftId, { raw, threadId, messageId: existing.messageId });
     return { draftId, messageId: existing.messageId, threadId };
   }
+  async deleteDraft(draftId: string) {
+    this.drafts.delete(draftId);
+  }
   async listDrafts(max: number) {
     return [...this.drafts.entries()]
       .filter(([, d]) => d.threadId)

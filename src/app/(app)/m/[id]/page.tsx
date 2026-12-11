@@ -36,8 +36,8 @@ import type { MailApi } from "@/lib/google/mail-api";
 import { HtmlFrame } from "@/components/html-frame";
 import { ChatThread } from "@/components/chat-thread";
 import { ViewToggle, type ThreadView } from "@/components/chat-view";
-import { ChatComposer, type ComposerTexts } from "@/components/chat-composer";
-import { chatReplyLang, greetingName } from "@/lib/chat-reply";
+import { ChatComposer, type ComposerDraft, type ComposerTexts } from "@/components/chat-composer";
+import { bodyFromDraft, chatReplyLang, greetingName } from "@/lib/chat-reply";
 import { DraftCreate, DraftEditor, type DraftView } from "@/components/draft-editor";
 import { SubmitButton } from "@/components/submit-button";
 import { Avatar, formatAmount } from "@/components/message-row";
@@ -144,6 +144,7 @@ export default async function MessagePage({
       gmailMessageId: g.message.id ?? "",
       text: draftText(parseMessage(g.message)),
       notes: d.notes,
+      generatedBy: d.generatedBy,
       version: d.version,
       instruction: d.instruction,
     });
@@ -230,7 +231,7 @@ export default async function MessagePage({
   const view: ThreadView = (await cookies()).get("threadView")?.value === "mail" ? "mail" : "chat";
 
   // チャット画面の返信欄：返信先の宛名と、本文の前後に付けるヘッダー・フッター・署名（プレビュー用）
-  let composer: { defaultName: string; texts: ComposerTexts } | null = null;
+  let composer: { defaultName: string; texts: ComposerTexts; aiDrafts: ComposerDraft[] } | null = null;
   if (view === "chat" && mail && !loadError) {
     const businessAddresses = await businessAddressSet(db);
     const { target: replyTarget } = pickReplyTarget(thread, user, businessAddresses, row.gmailMessageId);
@@ -243,9 +244,23 @@ export default async function MessagePage({
         db.select().from(contacts).where(eq(contacts.email, to.email)).limit(1),
       ]);
       const from = chooseFrom(replyTarget, sendAs, businessAddresses);
+      // Claude の下書きを返信欄に入れられるよう、宛名・あいさつ・結び・署名を落とした本文にしておく
+      const allSignatures = [
+        signatures.ja,
+        signatures.en,
+        ...Object.values(signatures.byAddress).flatMap((v) => [v.ja ?? "", v.en ?? ""]),
+      ];
+      const aiDrafts: ComposerDraft[] = draftViews
+        .filter((d) => d.generatedBy !== "chat")
+        .map((d, i) => {
+          const body = bodyFromDraft(d.text, allSignatures);
+          return { id: d.id, label: draftViews.length > 1 ? (i === 0 ? "最新の案" : `別案 ${i}`) : "Claude の下書き", body, lang: (isMostlyJapanese(body) ? "ja" : "en") as ComposerDraft["lang"] };
+        })
+        .filter((d) => d.body);
       composer = {
         defaultName: greetingName(toContact[0]?.name || to.name || replyTarget.from?.name),
         texts: { template, signatures: { ja: signatureFor(signatures, from, "ja"), en: signatureFor(signatures, from, "en") } },
+        aiDrafts,
       };
     }
   }
@@ -418,6 +433,7 @@ export default async function MessagePage({
                 defaultName={composer.defaultName}
                 defaultLang={chatReplyLang(row.language)}
                 texts={composer.texts}
+                aiDrafts={composer.aiDrafts}
               />
             ) : null}
             {view === "chat" ? null : (

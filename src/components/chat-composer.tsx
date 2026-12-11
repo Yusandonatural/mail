@@ -1,16 +1,24 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { composeChatReply, type ChatReplyLang } from "@/lib/chat-reply";
 import type { ReplyTemplate } from "@/lib/db/seed";
 import { findPlaceholders } from "@/lib/placeholders";
-import { markSentAction, prepareChatReplyAction } from "@/app/actions/mail";
+import { generateDraftAction, markSentAction, prepareChatReplyAction } from "@/app/actions/mail";
 import { SendButton } from "./send-button";
 
 export interface ComposerTexts {
   template: ReplyTemplate;
   signatures: Record<ChatReplyLang, string>;
+}
+
+/** Claude が作った返信下書き（宛名・あいさつ・結び・署名を落とした本文） */
+export interface ComposerDraft {
+  id: number;
+  label: string;
+  body: string;
+  lang: ChatReplyLang;
 }
 
 const storageKey = (rowId: number) => `chat-body-${rowId}`;
@@ -26,6 +34,7 @@ export function ChatComposer({
   defaultName,
   defaultLang,
   texts,
+  aiDrafts = [],
 }: {
   rowId: number;
   clientId: string;
@@ -33,6 +42,7 @@ export function ChatComposer({
   defaultName: string;
   defaultLang: ChatReplyLang;
   texts: ComposerTexts;
+  aiDrafts?: ComposerDraft[];
 }) {
   const router = useRouter();
   const [body, setBody] = useState("");
@@ -44,6 +54,25 @@ export function ChatComposer({
   // 送信に失敗したときに作った下書き。送り直すときは同じ下書きを差し替える
   const draftRowId = useRef<number | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
+  const [generating, startGenerate] = useTransition();
+  const [aiError, setAiError] = useState<string | null>(null);
+
+  /** Claude の下書きを本文に入れる（書きかけがあれば確かめてから置き換える） */
+  const insertDraft = (d: ComposerDraft) => {
+    if (body.trim() && body.trim() !== d.body && !window.confirm("書きかけの本文を、Claude の下書きに置き換えますか？")) return;
+    setBody(d.body);
+    setLang(d.lang);
+    setSentNote(false);
+    setRecordError(null);
+    requestAnimationFrame(() => area.current?.focus());
+  };
+  const generate = () =>
+    startGenerate(async () => {
+      setAiError(null);
+      const r = await generateDraftAction(rowId, null);
+      if (!r.ok) setAiError(r.error ?? "下書きを作れませんでした");
+      else router.refresh();
+    });
 
   // 書きかけの本文は、画面を開き直しても消えないよう、このタブにだけ覚えておく
   useEffect(() => {
@@ -108,6 +137,20 @@ export function ChatComposer({
             </button>
           ))}
         </div>
+      </div>
+      <div className="composer-ai">
+        {aiDrafts.length ? (
+          aiDrafts.map((d) => (
+            <button key={d.id} type="button" className="ai-insert" onClick={() => insertDraft(d)} title={d.body.slice(0, 200)}>
+              ✦ {d.label}を入れる
+            </button>
+          ))
+        ) : (
+          <button type="button" className="ai-insert" disabled={generating} onClick={generate}>
+            {generating ? "Claude が下書きを作っています…（数十秒）" : "✦ Claude に下書きを作ってもらう"}
+          </button>
+        )}
+        {aiError ? <span className="send-error">{aiError}</span> : null}
       </div>
       <textarea
         ref={area}
