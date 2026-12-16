@@ -2,7 +2,8 @@ import { desc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { addressMap, auditLog, jobs, playbooks, rules, users } from "@/lib/db/schema";
 import { requireAdmin } from "@/lib/session";
-import { calendarFor } from "@/lib/services";
+import { calendarFor, mailFor } from "@/lib/services";
+import { config } from "@/lib/config";
 import { claudeFailing, getSetting } from "@/lib/settings";
 import {
   CATEGORIES,
@@ -112,6 +113,25 @@ export default async function SettingsPage({
     getSetting(db, "freee"),
     getSetting(db, "notify"),
   ]);
+  // 外部のアドレス（Gmail・iCloud など）：転送で届いているか、返信の送信元（Gmail の「名前」）に入っているか
+  const ownDomain = `@${config().ALLOWED_DOMAIN.toLowerCase()}`;
+  const external = addresses.filter((a) => !a.address.endsWith(ownDomain));
+  const [sendAsList, externalCounts] = external.length
+    ? await Promise.all([
+        mailFor(admin)
+          .sendAsAddresses()
+          .then((list) => new Set(list.map((x) => x.email.toLowerCase())))
+          .catch(() => null),
+        Promise.all(
+          external.map(async (a) => {
+            const res = await db.execute(
+              sql`select count(*) as n from messages where user_id = ${admin.id} and to_addresses @> ${JSON.stringify([a.address])}::jsonb and received_at > now() - interval '30 days'`,
+            );
+            return [a.address, Number((res as unknown as { rows: Array<{ n: number }> }).rows[0]?.n ?? 0)] as const;
+          }),
+        ).then((rows) => new Map<string, number>(rows)),
+      ])
+    : [null, new Map<string, number>()];
   const [unclassified, untyped] = await Promise.all([countUnclassified(db, admin), countUntyped(db, admin, 30)]);
   const calendars = await Promise.resolve()
     .then(() => calendarFor(admin).listCalendars())
@@ -213,6 +233,20 @@ export default async function SettingsPage({
       <section className="panel" aria-labelledby="addresses">
         <h2 id="addresses">用途別アドレスとフォルダ</h2>
         <p className="meta">「内容で決める」は個人・総合窓口のアドレス用です。届いたメールの内容で業務フォルダを決め直します。</p>
+        <details className="subtle">
+          <summary>Gmail・iCloud など別のアドレスのメールも取り込むには</summary>
+          <ol className="howto">
+            <li>
+              そのアドレスに届くメールを、あなたの {config().ALLOWED_DOMAIN} のアドレスへ自動転送します。
+              Gmail は「設定 → メール転送と POP/IMAP → 転送先アドレスを追加」、iCloud は iCloud.com のメールの「設定 → 一般 → メールを転送」。
+            </li>
+            <li>
+              {config().ALLOWED_DOMAIN} の Gmail の「設定 → アカウント → 名前 → 他のメールアドレスを追加」で、そのアドレスを送信元に加えます（SMTP は Gmail なら smtp.gmail.com、iCloud なら smtp.mail.me.com・ポート 587。どちらも2段階認証のうえで「アプリ用パスワード」を使います）。
+            </li>
+            <li>このページの下の欄でそのアドレスを追加します（フォルダは「個人」、「内容で決める」にチェック）。署名を分けたいときは「署名」の「送信元アドレスごとの署名」に入れます。</li>
+          </ol>
+          <p className="meta">これで、そのアドレス宛てのメールも受信箱で振り分けられ、返信はそのアドレスから送られます（送信はこれまでどおりブラウザから行います）。下の表で、届いているか・返信できるかを確かめられます。</p>
+        </details>
         <table className="simple rtable">
           <thead>
             <tr>
@@ -228,6 +262,20 @@ export default async function SettingsPage({
               <tr key={a.address}>
                 <td>
                   <strong>{a.address}</strong>
+                  {!a.address.endsWith(ownDomain) ? (
+                    <div className="meta ext-status">
+                      <span className={externalCounts.get(a.address) ? "ok" : "warn"}>
+                        {externalCounts.get(a.address) ? `✓ 転送で届いています（30日で${externalCounts.get(a.address)}通）` : "✕ まだ届いていません（転送の設定を確かめてください）"}
+                      </span>
+                      <span className={sendAsList?.has(a.address) ? "ok" : "warn"}>
+                        {sendAsList === null
+                          ? "送信元の設定を確かめられませんでした"
+                          : sendAsList.has(a.address)
+                            ? "✓ このアドレスから返信できます"
+                            : "✕ 返信の送信元に未登録（Gmail の「他のメールアドレスを追加」）"}
+                      </span>
+                    </div>
+                  ) : null}
                 </td>
                 <td colSpan={3}>
                   <form action={saveAddressAction} className="inline-form">
