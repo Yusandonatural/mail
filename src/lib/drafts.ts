@@ -129,6 +129,7 @@ export function replyLinksFor(category: string | null, language: string, links: 
   if (category === "wholesale") {
     const page = language === "ja" ? links.wholesaleJa : links.wholesaleEn || links.wholesaleJa;
     if (page) out.push(`卸売のご案内ページ（取扱商品・条件・お申し込み）: ${page}`);
+    if (links.whatsapp) out.push(`WhatsApp（${links.whatsapp}）: ご質問・ご相談・お見積りは WhatsApp で気軽に連絡してほしい、と案内する`);
   }
   if (category === "intern") {
     if (links.learningProgram) out.push(`Learning Tea Program の案内ページ: ${links.learningProgram}`);
@@ -137,6 +138,23 @@ export function replyLinksFor(category: string | null, language: string, links: 
     }
   }
   return out;
+}
+
+/**
+ * カテゴリごとの返信の書き方。卸売（取引の依頼）は、項目ごとに答えず、
+ * 卸売のページを案内して「まずは WhatsApp でご連絡を」とする短い返信にする
+ */
+export function replyStyleFor(category: string | null, links: ReplyLinks): string | null {
+  if (category !== "wholesale") return null;
+  const page = "卸売のページ";
+  const contact = links.whatsapp ? `WhatsApp（${links.whatsapp}）` : "このメールへの返信";
+  return [
+    "項目ごとには答えない、短い返信にする（全体で6〜10行ほど）。関心・お問い合わせへのお礼（依頼の内容には一言だけ触れてよい）のあと、次の3つの流れを、この順番で分かりやすく案内する（番号付きの短い箇条書きでよい）。",
+    `① まず${page}をご覧いただく：取扱商品・条件・お申し込みの流れをまとめてある（ページの URL をそのまま書く）。書く前に search_pages で${page}（「卸」「wholesale」）を確かめ、ページに書かれている内容に沿って一言添えてよい。ページに書かれていない条件は書かない。`,
+    `② ご質問・ご相談・お見積りは ${contact} で気軽に連絡してほしい${links.whatsapp ? "（URL をそのまま書く）" : ""}。`,
+    `③ 実際に味を確かめていただけるよう、有償のサンプルをお送りできる。サンプルの内容・価格・送り方は ${links.whatsapp ? "WhatsApp" : "ご連絡いただいたとき"}にご案内する、と書く（サンプルの価格や送料は書かない）。`,
+    "価格・MOQ・納期・配送など個別の質問には本文で答えず、②の WhatsApp でのご相談にまとめる。そのため【要確認】の空欄は作らない。無償のサンプルは約束しない。",
+  ].join("\n");
 }
 
 /** 申し込みフォーム（Jotform・Tally・Google フォームなど）の通知の送り元。返信しても相手に届かない */
@@ -303,7 +321,10 @@ export async function generateDraft(
       shop: deps.shop,
       calendar: deps.calendar ? calendarTools(db, deps.calendar) : null,
     },
-    links: replyLinksFor(category, language, await getSetting(db, "replyLinks")),
+    ...(await (async () => {
+      const replyLinks = await getSetting(db, "replyLinks");
+      return { links: replyLinksFor(category, language, replyLinks), style: replyStyleFor(category, replyLinks) };
+    })()),
     wantSlots: Boolean(opts.withSlots),
     instruction: opts.instruction ?? null,
     previousDraft: opts.instruction ? previousText : null,

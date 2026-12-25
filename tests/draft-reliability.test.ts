@@ -110,6 +110,13 @@ describe("下書きのプロンプト", () => {
     expect(p).not.toContain('<message from="悠三堂">');
   });
 
+  it("カテゴリの書き方（卸売の流れ）をプロンプトに入れる", () => {
+    const p = userPrompt({ ...baseReq, style: "① ページ ② WhatsApp ③ 有償サンプル" });
+    expect(p).toContain("この返信の書き方（カテゴリ別の書き方より優先する");
+    expect(p).toContain("① ページ ② WhatsApp ③ 有償サンプル");
+    expect(userPrompt(baseReq)).not.toContain("この返信の書き方");
+  });
+
   it("返信先の指定が無ければ最後の相手からのメールを返信先にする", () => {
     const p = userPrompt({
       ...baseReq,
