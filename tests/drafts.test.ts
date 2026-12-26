@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
 import { drafts, messages } from "@/lib/db/schema";
 import { adoptGmailDrafts, generateDraft, replyLinksFor, replyStyleFor, saveDraftText } from "@/lib/drafts";
 import { DEFAULT_REPLY_LINKS } from "@/lib/db/seed";
@@ -191,6 +192,14 @@ describe("返信下書きの生成", () => {
     expect(intern.drafter.requests[0].style ?? null).toBeNull();
     expect(replyStyleFor("wholesale", { ...DEFAULT_REPLY_LINKS, whatsapp: "" })).toContain("このメールへの返信");
     expect(replyLinksFor("intern", "en", { ...DEFAULT_REPLY_LINKS, whatsapp: "" }).join("")).not.toContain("WhatsApp");
+  });
+
+  it("返信するメールの分類が卸でなくても、スレッドが卸売のフォルダ・副ラベルなら卸の流れで書く", async () => {
+    const { db, drafter, user, deps } = await setup("product", "en");
+    await db.update(messages).set({ folder: "personal", secondaryFolders: ["wholesale"] }).where(eq(messages.gmailMessageId, "m1"));
+    await generateDraft(deps, user, "t1", "m1", { generatedBy: "auto" });
+    expect(drafter.requests[0].style).toContain("有償のサンプル");
+    expect((drafter.requests[0].links ?? []).join("\n")).toContain("https://wa.me/818014094139");
   });
 
   it("画面で編集した本文を、宛先と件名を保ったまま保存する", async () => {

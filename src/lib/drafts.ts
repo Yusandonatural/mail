@@ -323,7 +323,17 @@ export async function generateDraft(
     },
     ...(await (async () => {
       const replyLinks = await getSetting(db, "replyLinks");
-      return { links: replyLinksFor(category, language, replyLinks), style: replyStyleFor(category, replyLinks) };
+      // 卸の話かどうかは、返信するメールの分類だけでなくスレッド全体で見る（個人アドレス宛てで
+      // 内容の分類が「商品」などになっても、卸売のフォルダ・副ラベルが付いていれば卸の流れで返す）
+      const threadRows = await db
+        .select({ category: messages.category, folder: messages.folder, secondaryFolders: messages.secondaryFolders })
+        .from(messages)
+        .where(and(eq(messages.userId, user.id), eq(messages.gmailThreadId, threadId)));
+      const wholesale = threadRows.some(
+        (r) => r.category === "wholesale" || r.folder === "wholesale" || (r.secondaryFolders ?? []).includes("wholesale"),
+      );
+      const replyCategory = wholesale ? "wholesale" : category;
+      return { links: replyLinksFor(replyCategory, language, replyLinks), style: replyStyleFor(replyCategory, replyLinks) };
     })()),
     wantSlots: Boolean(opts.withSlots),
     instruction: opts.instruction ?? null,
